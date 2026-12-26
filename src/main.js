@@ -117,10 +117,27 @@ function showMapping() {
     ...ROLES.map((r) => pick(r, ROLE_LABEL[r], [['', 'not used'], ...paths, ...(m[r] && !paths.some(([p]) => p === m[r]) ? [[m[r], m[r]]] : [])], m[r])),
     pick('unit', 'Duration unit', [['ns', 'nanoseconds'], ['us', 'microseconds'], ['ms', 'milliseconds'], ['s', 'seconds']], m.unit),
     pick('timeIs', 'Time is when work', [['start', 'started'], ['end', 'finished']], m.timeIs),
+    el('label', {}, 'Field not listed?', el('input', { id: 'extrafield', placeholder: 'type its name', autocomplete: 'off', spellcheck: 'false' })),
     el('button', { class: 'primary' }, 'Read again with these fields'));
 }
+// The lists hold the fields seen at the start of the file. A field that first
+// appears later can be typed in, which adds it to every list.
+function addField() {
+  const input = $('extrafield'), path = input.value.trim();
+  if (!path) return;
+  for (const r of ROLES) {
+    const list = $('mapform').elements[r];
+    if (![...list.options].some((o) => o.value === path)) list.append(el('option', { value: path }, path));
+  }
+  input.value = '';
+  input.placeholder = 'added, choose it above';
+}
+$('mapform').addEventListener('keydown', (e) => {
+  if (e.target.id === 'extrafield' && e.key === 'Enter') { e.preventDefault(); addField(); }
+});
 $('mapform').addEventListener('change', (e) => {
   const f = $('mapform');
+  if (e.target.id === 'extrafield') return addField();
   if (e.target.name === 'duration') f.elements.unit.value = guessUnit(e.target.value).unit;
   if (e.target.name === 'time' || e.target.name === 'end') f.elements.timeIs.value = guessTimeIs({ time: f.elements.time.value, end: f.elements.end.value });
 });

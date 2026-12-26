@@ -16,14 +16,7 @@ The file is read on your own computer. Nothing is uploaded, and there is no serv
 4. Click a line, then **Show whole trace**. Or open the **Traces** tab to list the traces with the most errors or the longest duration.
 5. **Export lines** saves what the filters left as a new `.jsonl` file.
 
-To run it yourself you need Node 20 or later. There is nothing to install or build.
-
-```bash
-git clone https://github.com/ragnar-lothbrok/tracesift
-cd tracesift
-npm start        # http://localhost:4725/
-npm test
-```
+To run your own copy, see [Development](#development).
 
 ## Searching
 
@@ -41,7 +34,9 @@ Terms are combined with "and". The operators are `=`, `!=`, `~`, `>`, `>=`, `<` 
 
 ## Supported formats
 
-One JSON object per line, in UTF-8, with either kind of line ending. Fields are guessed from the first 1 MB or so of the file.
+One JSON object per line, in UTF-8, with either kind of line ending. Fields are guessed from the first 500 valid lines, looking no further than the first few megabytes.
+
+If a field first appears later in the file, it is not guessed and is not in the lists under **Fields**. Type its name in the "Field not listed?" box there, press Enter, choose it for the right role, and press **Read again with these fields**. Searching does not depend on this: `name=value` works for any field in any line.
 
 | Logger | Notes |
 | --- | --- |
@@ -85,12 +80,14 @@ Median of three runs with made-up logs of about 210 bytes a line, on 26 December
 
 Page memory is the resident size of the Chrome process that runs the page, which is 104 MB before a file is opened. The whole run is loading, two searches, an export, and opening the file a second time. The index itself is 162 MB for the 1 GB file, plus 864,170 trace ids.
 
-You can repeat this with your own Chrome:
+To repeat this you need Node 22 or later and Google Chrome:
 
 ```bash
 npm run generate -- 1GB big.jsonl
 npm run bench -- big.jsonl
 ```
+
+The script looks for Chrome in its usual place on macOS. Anywhere else, give the path: `CHROME=/path/to/chrome npm run bench -- big.jsonl`.
 
 ## Limits
 
@@ -103,6 +100,21 @@ npm run bench -- big.jsonl
 - A single line over 32 MB counts as a bad line. The trace view uses the first 5,000 lines of a trace and draws up to 1,000 spans.
 - The file is not followed as it grows, and only one file can be open at a time.
 - Tested in Chrome only. It needs module workers, `DecompressionStream` and OPFS, which current Firefox and Safari also have, but it has not been tried there.
+
+## Development
+
+You need Node 20 or later. The project has no dependencies, neither to run nor to develop, so there is no `npm install` step, no lockfile and no build. The browser loads the files in `src` as they are.
+
+```bash
+git clone https://github.com/ragnar-lothbrok/tracesift
+cd tracesift
+npm start        # then open http://localhost:4725/
+npm test
+```
+
+`npm start` keeps running until you press Ctrl+C. For another port, use `npm start -- 8000`. Only the benchmark needs a newer Node, version 22.
+
+The unit tests cover line splitting, field detection, percentiles, search and the waterfall. GitHub Actions runs them on Node 20, 22 and 24 for every push, then publishes the page. The page itself has no automated browser tests; it is checked by hand.
 
 ## Similar tools
 

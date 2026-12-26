@@ -5,6 +5,9 @@
   "description": "Explore very large JSON log files in the browser: filters, error and latency charts, and a trace waterfall.",
   "type": "module",
   "license": "MIT",
+  "author": "Raghunandan Gupta",
+  "homepage": "https://ragnar-lothbrok.github.io/tracesift/",
+  "repository": { "type": "git", "url": "git+https://github.com/ragnar-lothbrok/tracesift.git" },
   "engines": { "node": ">=20" },
   "scripts": {
     "test": "node --test test/*.test.js",

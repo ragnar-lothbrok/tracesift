@@ -1,13 +1,20 @@
 // Opens real files in a real browser and reports time and memory.
 //   node tools/bench.mjs file.jsonl [more files]
-// Starts its own Chrome with an empty profile. Set CHROME to use another path.
+// Needs Node 22 or later. Starts its own Chrome with an empty profile; set
+// CHROME to use another path.
 import { spawn, execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, statSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { serve } from './serve.mjs';
 
 const chromePath = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+if (process.argv.length < 3 || typeof WebSocket === 'undefined' || !existsSync(chromePath)) {
+  console.error(process.argv.length < 3 ? 'Usage: node tools/bench.mjs file.jsonl [more files]'
+    : typeof WebSocket === 'undefined' ? `The benchmark needs Node 22 or later; this is ${process.version}.`
+      : `Chrome was not found at ${chromePath}. Set CHROME=/path/to/chrome.`);
+  process.exit(1);
+}
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const server = await serve(0);
 const url = `http://localhost:${server.address().port}/`;
@@ -69,21 +76,24 @@ async function run(file) {
     const latency = await evaluate(`document.getElementById('latinfo').textContent`);
     const afterLoad = rss();
     const search = async (q) => evaluate(`(() => { const q = document.getElementById('q'); q.value = ${JSON.stringify(q)}; const t = performance.now(); q.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); return idle(t); })()`);
+    // Your own file may have no info lines, no status field or few lines.
+    const toggleLevel = `(() => { const b = document.querySelector('[data-level="3"]') ?? document.querySelector('[data-level]'), t = performance.now(); if (!b) return null; b.click(); return idle(t); })()`;
     const text = await search('upstream timeout'), textStatus = await evaluate(`document.getElementById('status').textContent`);
     const field = await search('status>=500'), fieldStatus = await evaluate(`document.getElementById('status').textContent`);
     const clear = await search('');
-    const level = await evaluate(`(() => { const t = performance.now(); document.querySelector('[data-level="3"]').click(); return idle(t); })()`);
+    const level = await evaluate(toggleLevel);
     await search('');
-    await evaluate(`(() => { const t = performance.now(); document.querySelector('[data-level="3"]').click(); return idle(t); })()`);
-    const jump = await evaluate(`(async () => { const s = document.getElementById('scroller'), t = performance.now(); s.scrollTop = s.scrollHeight / 2; for (;;) { await new Promise((r) => setTimeout(r, 4)); const row = document.querySelector('#window .row'); if (Number(row.dataset.i) > 100 && row.children.length) return performance.now() - t; } })()`);
+    await evaluate(toggleLevel);
+    const jump = await evaluate(`(async () => { const s = document.getElementById('scroller'), t = performance.now(); if (s.scrollHeight < 10 * s.clientHeight) return null; s.scrollTop = s.scrollHeight / 2; for (;;) { await new Promise((r) => setTimeout(r, 4)); const row = document.querySelector('#window .row'); if (Number(row.dataset.i) > 100 && row.children.length) return performance.now() - t; } })()`);
     await search('status>=500');
-    const exported = await evaluate(`(async () => { const t = performance.now(); const blob = await new Promise((ok) => { URL.createObjectURL = (b) => { ok(b); return '#'; }; document.getElementById('export').click(); }); const ms = performance.now() - t, lines = (await blob.text()).trimEnd().split('\\n'); return { ms, n: lines.length, ok: lines.every((l) => JSON.parse(l).status >= 500) }; })()`);
+    const exported = await evaluate(`(async () => { if (document.getElementById('export').disabled) return null; const t = performance.now(); const blob = await new Promise((ok) => { URL.createObjectURL = (b) => { ok(b); return '#'; }; document.getElementById('export').click(); }); const ms = performance.now() - t, lines = (await blob.text()).trimEnd().split('\\n'); return { ms, n: lines.length, ok: lines.every((l) => JSON.parse(l).status >= 500) }; })()`);
     // Open the file again and cancel part of the way through.
     const cancelled = await evaluate(`window.t0 = performance.now(); 0`) || await (async () => {
       await send('DOM.setFileInputFiles', { nodeId, files: [resolve(file)] });
       await sleep(250);
       await evaluate(`window.t1 = performance.now(); document.getElementById('cancel').click()`);
       const ms = await evaluate('idle(t0).then(() => window.changed - t1)');
+      if (ms < 0) return 'skipped, loaded too quickly to cancel';
       return `${Math.round(ms)} ms, then: ${await evaluate(`document.getElementById('fileinfo').textContent + '. ' + document.getElementById('notice').textContent`)}`;
     })();
     clearInterval(timer);
@@ -98,9 +108,9 @@ async function run(file) {
       [`text search (${textStatus})`]: s(text),
       [`field search (${fieldStatus})`]: s(field),
       'clear the search': s(clear),
-      'hide one level': s(level),
-      'jump to the middle': `${Math.round(jump)} ms`,
-      'export status>=500': `${s(exported.ms)}, ${exported.n} lines, all match: ${exported.ok}`,
+      'hide one level': level === null ? 'skipped, no levels' : s(level),
+      'jump to the middle': jump === null ? 'skipped, too few lines' : `${Math.round(jump)} ms`,
+      'export status>=500': exported ? `${s(exported.ms)}, ${exported.n} lines, all match: ${exported.ok}` : 'skipped, no such lines',
       'cancel while loading': cancelled,
       'uncaught page errors': problems.length ? problems.join('; ') : 'none',
     });
@@ -108,7 +118,8 @@ async function run(file) {
   } finally {
     chrome.kill();
     await exited;
-    rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
+    await sleep(1000); // its helper processes write to the profile a little longer
+    rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 }
 

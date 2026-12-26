@@ -48,7 +48,7 @@ progress { flex: 1; min-width: 140px; accent-color: var(--blue); }
 #mapsummary { color: var(--quiet); overflow-wrap: anywhere; }
 #mapform { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; padding: 10px 0 2px; }
 #mapform label { display: grid; gap: 2px; font-size: 12px; color: var(--quiet); }
-#mapform select { max-width: 190px; font-size: 14px; color: var(--ink); }
+#mapform select, #mapform input { max-width: 190px; font-size: 14px; color: var(--ink); }
 #filters { display: flex; flex-wrap: wrap; gap: 8px; }
 #q { flex: 1 1 320px; min-width: 0; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; }
 #levels { display: flex; flex-wrap: wrap; gap: 4px; }
