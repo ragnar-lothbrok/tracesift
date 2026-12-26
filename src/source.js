@@ -103,7 +103,7 @@ export class GzipSource {
         yield { bytes: value, done, total: this.file.size };
       }
     } catch (e) {
-      if (e instanceof TypeError) throw new Error('The gzip data is damaged, cut short, or made of several gzip parts joined together. Only the text before that point was read.');
+      if (e instanceof TypeError) throw new Error('The gzip data is damaged, cut short, or made of several gzip parts joined together, so some of it could not be read. Decompress it another way and open the result.');
       throw e;
     } finally {
       reader.cancel().catch(() => {});
@@ -130,11 +130,30 @@ export async function removeOldSpools() {
   } catch { /* no private storage in this browser */ }
 }
 
+// Frees a used read buffer now instead of at the next garbage collection.
+export function release(bytes) {
+  if (bytes.byteLength === bytes.buffer.byteLength) bytes.buffer.transfer?.(0);
+}
+
+// Lets waiting messages, such as Cancel, be handled. Reads from private
+// storage and from the decompressor can finish without ever doing so.
+let lastPause = 0;
+export async function pause() {
+  if (performance.now() - lastPause < 30) return;
+  await new Promise((resolve) => {
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = () => { port1.close(); resolve(); };
+    port2.postMessage(0);
+  });
+  lastPause = performance.now();
+}
+
 const GAP = 64 * 1024, BLOCK = 8 * 1024 * 1024;
 
 // Reads the given lines (ascending line numbers; null for all) and calls
-// fn(line, bytes). Lines that sit close together share one read.
-export async function readLines(source, store, sel, fn, { from = 0, to = sel ? sel.length : store.count, stop = () => false, progress } = {}) {
+// fn(line, bytes). Lines that sit close together share one read. The bytes are
+// only valid during the call unless `keep` is set.
+export async function readLines(source, store, sel, fn, { from = 0, to = sel ? sel.length : store.count, stop = () => false, progress, keep = false } = {}) {
   const at = sel ? (k) => sel[k] : (k) => k;
   let k = from;
   while (k < to) {
@@ -147,11 +166,13 @@ export async function readLines(source, store, sel, fn, { from = 0, to = sel ? s
       last++;
     }
     const block = await source.read(start, end);
+    await pause();
     if (stop()) return false;
     for (; k < last; k++) {
       const i = at(k), o = store.offset[i] - start;
       if (fn(i, block.subarray(o, o + store.length[i])) === false) return true;
     }
+    if (!keep) release(block);
     progress?.(k - from, to - from);
   }
   return true;

@@ -80,3 +80,16 @@ export class LineSplitter {
     return total;
   }
 }
+
+const decoder = new TextDecoder();
+
+// Bytes of one line to text. Chrome keeps the result of TextDecoder outside
+// the JavaScript heap, where the strings of millions of short lines pile up
+// before they are collected: more than 1 GB while searching a 1 GB file. Plain
+// ASCII lines of ordinary length are built directly instead.
+export function lineText(bytes) {
+  const n = bytes.length;
+  if (n > 2048) return decoder.decode(bytes);
+  for (let i = 0; i < n; i++) if (bytes[i] > 127) return decoder.decode(bytes);
+  return String.fromCharCode.apply(null, bytes);
+}

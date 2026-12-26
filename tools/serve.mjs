@@ -13,8 +13,7 @@ export function serve(port) {
     try {
       if (!path.startsWith(root) || path.includes(`${sep}.`)) throw new Error('outside');
       const body = await readFile(path.endsWith(sep) ? join(path, 'index.html') : path);
-      // The two cross-origin headers let the benchmark ask the browser for its memory use.
-      res.writeHead(200, { 'content-type': types[extname(path) || '.html'] ?? 'application/octet-stream', 'cache-control': 'no-store', 'cross-origin-opener-policy': 'same-origin', 'cross-origin-embedder-policy': 'require-corp' });
+      res.writeHead(200, { 'content-type': types[extname(path) || '.html'] ?? 'application/octet-stream', 'cache-control': 'no-store' });
       res.end(body);
     } catch {
       res.writeHead(404).end('Not found');

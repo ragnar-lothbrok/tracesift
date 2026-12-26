@@ -1,17 +1,16 @@
-import { LineSplitter } from './lines.js';
+import { LineSplitter, lineText } from './lines.js';
 import { Store, parseLine, whyBad, BLANK, BYTES_PER_LINE } from './store.js';
 import { detectMapping, getter, toText } from './fields.js';
 import { compileQuery, selectFromIndex } from './query.js';
 import { latency, errorsOverTime, levelCounts, topTraces } from './stats.js';
 import { buildTrace } from './trace.js';
-import { FileSource, GzipSource, isGzip, readLines } from './source.js';
+import { FileSource, GzipSource, isGzip, readLines, release, pause } from './source.js';
 
 const SAMPLE_BYTES = 1024 * 1024, SAMPLE_LINES = 500;
 const MAX_CELL = 400, MAX_DETAIL = 1024 * 1024, MAX_TRACE_LINES = 5000;
 
 let source = null, store = null, fields = [], sel = null;
 let indexRun = 0, queryRun = 0, exportRun = 0; // a newer run makes an older one stop
-const decoder = new TextDecoder();
 
 const handlers = {
   async open({ file }, id) {
@@ -63,9 +62,12 @@ async function buildIndex(mapping, id) {
 
   try {
     for await (const { bytes, done, total } of src.chunks()) {
+      await pause();
       if (run !== indexRun) { cancelled = true; break; }
-      if (splitter) splitter.push(bytes);
-      else {
+      if (splitter) {
+        splitter.push(bytes);
+        release(bytes);
+      } else {
         waiting.push(bytes);
         waitingBytes += bytes.length;
         if (waitingBytes >= SAMPLE_BYTES || done === total) {
@@ -101,7 +103,7 @@ function sampleLines(chunks) {
   const out = [];
   const s = new LineSplitter((_, length, bytes) => {
     if (out.length >= SAMPLE_LINES || !bytes || length === 0) return;
-    const obj = parseLine(decoder.decode(bytes));
+    const obj = parseLine(lineText(bytes));
     if (obj && obj !== BLANK) out.push(obj);
   });
   for (const c of chunks) {
@@ -119,7 +121,7 @@ async function query({ text, filters }, id) {
   if (test) {
     let hits = new Uint32Array(1024), n = 0, reported = 0;
     const finished = await readLines(source, store, found, (i, bytes) => {
-      if (!test(decoder.decode(bytes))) return;
+      if (!test(lineText(bytes))) return;
       if (n === hits.length) {
         const bigger = new Uint32Array(n * 2);
         bigger.set(hits);
@@ -145,7 +147,7 @@ async function query({ text, filters }, id) {
 async function rows({ from, to }) {
   const out = [], message = getter(store.mapping.message);
   await readLines(source, store, sel, (i, bytes) => {
-    const text = decoder.decode(bytes.length > 65536 && store.flag[i] ? bytes.subarray(0, 65536) : bytes);
+    const text = lineText(bytes.length > 65536 && store.flag[i] ? bytes.subarray(0, 65536) : bytes);
     const obj = store.flag[i] ? null : parseLine(text);
     out.push({
       n: i, number: store.lineNumber(i), bad: !obj, time: store.time[i], level: store.level[i], duration: store.duration[i],
@@ -159,13 +161,13 @@ async function rows({ from, to }) {
 async function line({ n }) {
   const length = store.length[n];
   const bytes = await source.read(store.offset[n], store.offset[n] + Math.min(length, MAX_DETAIL));
-  const cut = length > MAX_DETAIL, text = decoder.decode(bytes);
+  const cut = length > MAX_DETAIL, text = lineText(bytes);
   return { n, number: store.lineNumber(n), length, cut, text, bad: store.flag[n] !== 0, why: store.flag[n] ? (cut ? 'Longer than 1 MB; only the start is shown.' : whyBad(text)) : '', trace: store.traceNames[store.trace[n]] };
 }
 
 async function trace({ name }) {
   const all = selectFromIndex(store, { trace: name }), lines = [];
-  await readLines(source, store, all.subarray(0, MAX_TRACE_LINES), (n, bytes) => { lines.push({ n, obj: parseLine(decoder.decode(bytes)) }); });
+  await readLines(source, store, all.subarray(0, MAX_TRACE_LINES), (n, bytes) => { lines.push({ n, obj: parseLine(lineText(bytes)) }); });
   const t = buildTrace(lines, store.mapping);
   t.events.forEach((e) => { e.message = e.message.slice(0, MAX_CELL); });
   return { name, total: all.length, ...t };
@@ -180,6 +182,7 @@ async function exportLines(_, id) {
     held += bytes.length + 1;
     if (held > 8 * 1024 * 1024) flush();
   }, {
+    keep: true,
     stop: () => run !== exportRun,
     progress: (done, total) => {
       const now = performance.now();

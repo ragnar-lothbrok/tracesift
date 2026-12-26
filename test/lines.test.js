@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { LineSplitter } from '../src/lines.js';
+import { LineSplitter, lineText } from '../src/lines.js';
 
 const enc = new TextEncoder(), dec = new TextDecoder();
 function split(bytes, size, max) {
@@ -35,4 +35,10 @@ test('a line over the limit is reported without its bytes, and the next is fine'
 
 test('a line exactly at the limit is kept', () => {
   for (const size of [1, 4, 100]) assert.equal(split(enc.encode('0123456789\r\n'), size, 10)[0][2], '0123456789');
+});
+
+test('line text matches TextDecoder, short or long, ASCII or not', () => {
+  for (const t of ['', 'plain', 'é', '東京 🙂', 'x'.repeat(2048), 'x'.repeat(5000) + 'é', '\u0000\u007f\u0080']) assert.equal(lineText(enc.encode(t)), t);
+  const broken = Uint8Array.of(97, 0xff, 98);
+  assert.equal(lineText(broken), dec.decode(broken));
 });

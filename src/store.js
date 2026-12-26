@@ -3,6 +3,7 @@
 // = 34 bytes a line, plus one copy of each distinct trace id.
 
 import { extractor } from './fields.js';
+import { lineText } from './lines.js';
 
 export const OK = 0, BAD = 1;
 export const BYTES_PER_LINE = 34;
@@ -23,7 +24,6 @@ export class Store {
     this.traceNames = ['']; // number 0 means "no trace id"
     this.traceNumbers = new Map();
     this.extract = extractor(mapping);
-    this.decoder = new TextDecoder();
     this.rec = { time: NaN, level: 0, trace: '', duration: NaN };
     this.reserve(4096);
   }
@@ -43,7 +43,7 @@ export class Store {
       this.#skipBlank();
       return;
     }
-    const obj = bytes === null ? null : parseLine(this.decoder.decode(bytes));
+    const obj = bytes === null ? null : parseLine(lineText(bytes));
     if (obj === BLANK) {
       this.#skipBlank();
       return;
