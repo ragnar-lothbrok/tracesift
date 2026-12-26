@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; worker-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta name="description" content="Explore very large JSON log files in your browser. Filters, error and latency charts, and a trace waterfall. Files are not uploaded.">
+<title>tracesift: explore large JSON logs in the browser</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="src/main.js"></script>
+</head>
+<body>
+<header>
+  <h1>tracesift</h1>
+  <span id="fileinfo"></span>
+  <span class="grow"></span>
+  <label class="button" id="openlabel">Open file<input type="file" id="file" class="sr"></label>
+  <button id="theme" type="button" aria-label="Switch between light and dark">Theme</button>
+</header>
+
+<main id="welcome">
+  <h2>Explore a large JSON log file without uploading it</h2>
+  <p>Drop a <code>.jsonl</code> or <code>.ndjson</code> file anywhere on this page, or a gzipped one. It is read on your computer and never sent anywhere.</p>
+  <p class="actions"><button class="primary" id="choose" type="button">Choose a file</button> <button id="sample" type="button">Try the sample</button></p>
+  <p class="quiet">The sample is made-up data from an imaginary shop. <a href="https://github.com/ragnar-lothbrok/tracesift">Source code and docs</a></p>
+</main>
+
+<section id="loading" hidden aria-live="polite">
+  <p id="loadtext"></p>
+  <progress id="loadbar" max="1" value="0"></progress>
+  <button id="cancel" type="button">Cancel</button>
+</section>
+
+<p id="notice" role="alert" hidden></p>
+
+<main id="app" hidden>
+  <details id="mapping">
+    <summary>Fields <span id="mapsummary"></span></summary>
+    <form id="mapform"></form>
+  </details>
+
+  <div id="filters">
+    <input id="q" type="search" autocomplete="off" spellcheck="false" aria-label="Search" placeholder='timeout  status>=500  service=payment  -"health check"'>
+    <div id="levels" role="group" aria-label="Levels"></div>
+    <button id="badbutton" type="button" aria-pressed="false"></button>
+  </div>
+  <div id="chips"></div>
+
+  <div id="charts">
+    <figure>
+      <figcaption><b>Errors over time</b> <span id="errinfo"></span></figcaption>
+      <div id="errchart" class="chart"></div>
+      <details><summary>Show as table</summary><div id="errtable"></div></details>
+    </figure>
+    <figure>
+      <figcaption><b>Latency</b> <span id="latinfo"></span></figcaption>
+      <div id="latchart" class="chart"></div>
+      <details><summary>Show as table</summary><div id="lattable"></div></details>
+    </figure>
+  </div>
+
+  <div id="bar">
+    <div role="tablist" id="tabs">
+      <button role="tab" id="tab-lines" aria-selected="true" aria-controls="lines" type="button">Lines</button>
+      <button role="tab" id="tab-traces" aria-selected="false" aria-controls="traces" type="button">Traces</button>
+    </div>
+    <span id="status" aria-live="polite"></span>
+    <button id="stop" type="button" hidden>Stop</button>
+    <span class="grow"></span>
+    <button id="export" type="button">Export lines</button>
+  </div>
+  <section id="lines" role="tabpanel" aria-labelledby="tab-lines">
+    <div class="row head"><span>Line</span><span>Time (UTC)</span><span>Level</span><span class="num">Duration</span><span>Trace</span><span>Message</span></div>
+    <div id="scroller" tabindex="0" role="listbox" aria-label="Log lines"><div id="spacer"><div id="window"></div></div></div>
+  </section>
+  <section id="traces" role="tabpanel" aria-labelledby="tab-traces" hidden></section>
+</main>
+
+<dialog id="panel" aria-labelledby="paneltitle">
+  <div class="panelhead"><h2 id="paneltitle"></h2><span class="grow"></span><button id="closepanel" type="button">Close</button></div>
+  <div id="panelbody"></div>
+</dialog>
+<div id="drop" hidden>Drop the file to open it</div>
+</body>
+</html>

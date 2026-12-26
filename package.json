@@ -1,0 +1,15 @@
+{
+  "name": "tracesift",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Explore very large JSON log files in the browser: filters, error and latency charts, and a trace waterfall.",
+  "type": "module",
+  "license": "MIT",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "start": "node tools/serve.mjs",
+    "generate": "node tools/generate.mjs",
+    "bench": "node tools/bench.mjs"
+  }
+}
