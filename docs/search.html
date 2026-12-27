@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="description" content="How the tracesift search box works, with examples.">
+<title>Searching - tracesift</title>
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="docs.css">
+</head>
+<body>
+<header><div>
+<strong><a href="index.html">tracesift</a></strong>
+<nav aria-label="Documentation"><a href="index.html">Overview</a><a href="formats.html">Log formats</a><a href="search.html" aria-current="page">Searching</a><a href="how-it-works.html">How it works</a><a href="https://github.com/ragnar-lothbrok/tracesift">Source</a></nav>
+<a class="button" href="../">Open the app</a>
+</div></header>
+<main>
+<h1>Searching</h1>
+<p class="lead">The search box takes plain words and field tests, in any mix. Every term must hold for a line to be kept.</p>
+
+<h2>Examples</h2>
+<p>Each example is tried against this one line. The project's tests run these same examples, so the table cannot fall out of step with the app.</p>
+<pre><code>{&quot;time&quot;:&quot;2026-01-15T10:07:26.840Z&quot;,&quot;level&quot;:&quot;error&quot;,&quot;service&quot;:&quot;payment&quot;,&quot;msg&quot;:&quot;charge card failed: upstream timeout&quot;,&quot;status&quot;:502,&quot;path&quot;:&quot;/api/checkout&quot;,&quot;user&quot;:{&quot;id&quot;:42},&quot;durationMs&quot;:1140.5}</code></pre>
+<div class="wide"><table>
+<thead><tr><th>You type</th><th>Kept?</th><th>Why</th></tr></thead>
+<tbody>
+<tr data-matches="yes"><td><code>timeout</code></td><td>yes</td><td>The line contains "timeout". Case does not matter.</td></tr>
+<tr data-matches="yes"><td><code>&quot;upstream timeout&quot;</code></td><td>yes</td><td>The line contains this phrase, spaces included.</td></tr>
+<tr data-matches="no"><td><code>refund</code></td><td>no</td><td>The word is nowhere in the line.</td></tr>
+<tr data-matches="yes"><td><code>status&gt;=500</code></td><td>yes</td><td>The field <code>status</code> is 500 or more.</td></tr>
+<tr data-matches="yes"><td><code>status=502</code></td><td>yes</td><td>The field equals the value.</td></tr>
+<tr data-matches="no"><td><code>status&lt;500</code></td><td>no</td><td>502 is not below 500.</td></tr>
+<tr data-matches="yes"><td><code>service=PAYMENT</code></td><td>yes</td><td>Text is compared without regard to case.</td></tr>
+<tr data-matches="yes"><td><code>service!=cart</code></td><td>yes</td><td>The field is not "cart". Also true when a line has no such field.</td></tr>
+<tr data-matches="yes"><td><code>path~checkout</code></td><td>yes</td><td>The field contains the text.</td></tr>
+<tr data-matches="yes"><td><code>user.id=42</code></td><td>yes</td><td>A field inside an object, or a key with a dot in its name.</td></tr>
+<tr data-matches="yes"><td><code>durationMs&gt;1000 service=payment</code></td><td>yes</td><td>Both terms hold. Terms are always combined with "and".</td></tr>
+<tr data-matches="no"><td><code>-timeout</code></td><td>no</td><td>A leading minus turns a term around: lines that do not contain "timeout".</td></tr>
+<tr data-matches="yes"><td><code>-status=200</code></td><td>yes</td><td>Lines whose status is not 200.</td></tr>
+<tr data-matches="yes"><td><code>time&gt;=2026-01-15T10:00</code></td><td>yes</td><td>Values that are not numbers are compared as text, which works for ISO times.</td></tr>
+<tr data-matches="yes"><td><code>msg~&quot;card failed&quot;</code></td><td>yes</td><td>Quotes let a field value contain spaces.</td></tr>
+<tr data-matches="no"><td><code>region=eu</code></td><td>no</td><td>A line without the field never equals a value.</td></tr>
+</tbody></table></div>
+
+<h2>The rules</h2>
+<h3>Words</h3>
+<p>A word, or a phrase in double quotes, is looked for in the raw text of the line, in any case. It can match anywhere: in a field name, a value, or across punctuation. Because it is the raw text that is searched, a character the file stores as an escape such as <code>\u00e9</code> is not found by typing "é". A field test does find it.</p>
+<h3>Field tests</h3>
+<p>A field test is a name, an operator and a value, with no spaces between them.</p>
+<div class="wide"><table>
+<thead><tr><th>Operator</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><th><code>=</code></th><td>Equals. Text in any case; numbers by value, so <code>status=502</code> matches both 502 and "502".</td></tr>
+<tr><th><code>!=</code></th><td>Does not equal, or the field is missing.</td></tr>
+<tr><th><code>~</code></th><td>Contains the text, in any case.</td></tr>
+<tr><th><code>&gt;</code> <code>&gt;=</code> <code>&lt;</code> <code>&lt;=</code></th><td>Compared as numbers when the value you typed is a number, otherwise as text. Missing fields never match.</td></tr>
+</tbody></table></div>
+<p>A name with dots, such as <code>user.id</code>, is tried first as a single key and then as a path into nested objects. Field tests never match a bad line, because a bad line has no fields. Words do.</p>
+<h3>Not</h3>
+<p>A minus in front of a word, a phrase or a field test keeps the lines where it does not hold.</p>
+
+<h2>Other ways to filter</h2>
+<ul>
+<li><b>Level buttons</b>: click to hide or show a level. Double-click to show only that level.</li>
+<li><b>Error chart</b>: click a bar, or drag across several, to keep that time range.</li>
+<li><b>Latency chart</b>: click a bar, or drag, to keep that range of durations.</li>
+<li><b>Bad lines button</b>: show only the lines that could not be read.</li>
+<li><b>Filter to this trace</b>, in the trace view: keep only the lines of one trace.</li>
+</ul>
+<p>All of these combine with the search box. Active chart and trace filters appear as chips under the box; click a chip to remove it. The charts, the percentiles and the Traces tab always describe the lines that are left.</p>
+
+<h2>Speed</h2>
+<p>Level, time, duration and trace filters are answered from the index and are close to instant. A word or field test has to read the file again, which took 3 to 4 seconds for a 1 GB file on the test machine. For files over 50 MB the search starts when you press Enter, and a Stop button appears while it runs.</p>
+</main>
+<footer>tracesift is open source under the MIT licence. These pages describe version 0.1.</footer>
+</body>
+</html>

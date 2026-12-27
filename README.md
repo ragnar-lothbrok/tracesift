@@ -2,11 +2,35 @@
 
 A web page for exploring large JSON log files. Open a file, filter it, see when errors happened and how slow things were, and follow one trace id through a waterfall.
 
+It is for developers and people on call who have been handed a log file and a question. It suits files too big for a text editor, and logs you may not paste into an online tool.
+
 **Use it: https://ragnar-lothbrok.github.io/tracesift/** (press "Try the sample" to look around)
 
 The file is read on your own computer. Nothing is uploaded, and there is no server behind the page.
 
+**Documentation: https://ragnar-lothbrok.github.io/tracesift/docs/** (the same pages are in the [`docs`](docs) folder)
+
 ![The sample file open in tracesift, with an error chart, a latency histogram and the table of lines](docs/screenshot.png)
+
+## Features
+
+- Opens `.jsonl` and `.ndjson` files, plain or gzipped, as a stream. A 1 GB file was the largest tested.
+- Guesses the time, level, message, trace id, span id, parent span id and duration fields from common loggers, and lets you correct them.
+- A table that scrolls through millions of lines, with a panel showing any line as formatted JSON.
+- Text search and field tests such as `status>=500`, level buttons, and filters by clicking or dragging on the charts.
+- A chart of errors over time.
+- A latency histogram with exact p50, p95 and p99 for the lines the filters left.
+- A trace view with every line of one trace id, and a waterfall when the lines carry timings. A list ranks traces by errors, duration or number of lines.
+- Bad lines are counted and can be listed with the reason for each.
+- Progress and a Cancel button while loading and searching.
+- Export of the filtered lines.
+- Light and dark themes, and a layout that works on a phone.
+
+## Requirements
+
+To use it: a current Chromium-based browser such as Chrome or Edge. Firefox and Safari have the features it relies on, but it has not been tried in them.
+
+To run your own copy or work on it: Node 20 or later. Nothing else.
 
 ## Quick start
 
@@ -16,7 +40,7 @@ The file is read on your own computer. Nothing is uploaded, and there is no serv
 4. Click a line, then **Show whole trace**. Or open the **Traces** tab to list the traces with the most errors or the longest duration.
 5. **Export lines** saves what the filters left as a new `.jsonl` file.
 
-To run your own copy, see [Development](#development).
+To run your own copy, see [Development](#development). The [documentation](https://ragnar-lothbrok.github.io/tracesift/docs/) goes further into [log formats](https://ragnar-lothbrok.github.io/tracesift/docs/formats.html), [searching](https://ragnar-lothbrok.github.io/tracesift/docs/search.html) and [how it works](https://ragnar-lothbrok.github.io/tracesift/docs/how-it-works.html).
 
 ## Searching
 
@@ -112,9 +136,51 @@ npm start        # then open http://localhost:4725/
 npm test
 ```
 
-`npm start` keeps running until you press Ctrl+C. For another port, use `npm start -- 8000`. Only the benchmark needs a newer Node, version 22.
+`npm start` keeps running until you press Ctrl+C. For another port, use `npm start -- 4780`. The documentation pages are served from the same place, at `/docs/`. Only the benchmark needs a newer Node, version 22.
 
-The unit tests cover line splitting, field detection, percentiles, search and the waterfall. GitHub Actions runs them on Node 20, 22 and 24 for every push, then publishes the page. The page itself has no automated browser tests; it is checked by hand.
+### Tests
+
+`npm test` runs the one test suite, 35 unit tests that finish in well under a second. They cover line splitting (pieces cut at every possible place, characters of several bytes, both line endings, a missing final newline), bad lines, field detection for each supported logger, percentiles against known answers, search, the waterfall, and reading lines back from a file. Two more groups guard the project itself: one fails if code that could send data anywhere is added, and one fails if the documentation pages disagree with the code.
+
+GitHub Actions runs the tests on Node 20, 22 and 24 for every push, then publishes the app and the documentation. The page itself has no automated browser tests. It is checked by hand, and `npm run bench` drives a real Chrome through loading, searching, exporting and cancelling.
+
+### Configuration
+
+There is no configuration file and there are no settings to keep. The only knobs are:
+
+| What | How |
+| --- | --- |
+| Port of the local server | `npm start -- 4780` |
+| Chrome used by the benchmark | `CHROME=/path/to/chrome npm run bench -- big.jsonl` |
+| Light or dark theme | the Theme button; the choice is remembered in the browser |
+
+### Project layout
+
+```
+index.html, style.css   the page
+src/main.js             the page's behaviour; talks to the worker
+src/worker.js           runs in the background: indexing, search, export
+src/lines.js            splits bytes into lines
+src/fields.js           field guessing; reading times, levels and durations
+src/store.js            the per-line index
+src/query.js            the search language and index filters
+src/stats.js            percentiles, histogram and chart buckets
+src/trace.js            builds spans for the waterfall
+src/source.js           reading plain and gzipped files
+src/charts.js, virtual.js, format.js   drawing, the scrolling table, number formats
+src/synthetic.js        made-up logs for the sample, the tests and the benchmark
+test/                   unit tests
+tools/                  local server, log generator, benchmark, docs tables
+docs/                   documentation pages and the screenshot
+```
+
+### What is real and what is made up
+
+Everything in the app is the real thing: there are no stand-ins, mock services or placeholder features. The only invented part is the data. The sample behind "Try the sample", the test inputs and the benchmark files all come from `src/synthetic.js`, which makes up logs for an imaginary shop.
+
+## Contributing
+
+Changes are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) explains how to set up, test and propose one.
 
 ## Similar tools
 
@@ -125,4 +191,4 @@ tracesift is for the case in between: a file too big to load whole, where you wa
 
 ## Licence
 
-MIT
+[MIT](LICENSE)

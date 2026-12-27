@@ -8,7 +8,7 @@ const WARN = 4, ERROR = 5, FATAL = 6;
 
 // Names are compared in lower case with _ - . @ and spaces removed, so
 // trace_id, traceId and trace.id are all "traceid". Earlier entries win.
-const NAMES = {
+export const NAMES = {
   time: ['timestamp', 'time', 'ts', 'starttimeunixnano', 'starttime', 'timeunixnano', 'datetime', 'eventtime', 'asctime', 'date', 'observedtimeunixnano', 'observedtimestamp', 't'],
   level: ['level', 'severitytext', 'severity', 'loglevel', 'levelname', 'lvl', 'severitynumber', 'levelno'],
   message: ['message', 'msg', 'event', 'body', 'bodystringvalue', 'text', 'log', 'name'],
@@ -107,7 +107,7 @@ function epochToMs(n) {
 
 // ---- level ---------------------------------------------------------------
 
-const LEVEL_WORDS = {
+export const LEVEL_WORDS = {
   trace: 1, verbose: 1, silly: 1, finest: 1, finer: 1,
   debug: 2, dbg: 2, fine: 2,
   info: 3, information: 3, notice: 3, inf: 3, http: 3, log: 3, default: 3, config: 3,

@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="description" content="The tracesift index, gzip handling, privacy, measured performance, limits and scripts.">
+<title>How it works - tracesift</title>
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="docs.css">
+</head>
+<body>
+<header><div>
+<strong><a href="index.html">tracesift</a></strong>
+<nav aria-label="Documentation"><a href="index.html">Overview</a><a href="formats.html">Log formats</a><a href="search.html">Searching</a><a href="how-it-works.html" aria-current="page">How it works</a><a href="https://github.com/ragnar-lothbrok/tracesift">Source</a></nav>
+<a class="button" href="../">Open the app</a>
+</div></header>
+<main>
+<h1>How it works</h1>
+<p class="lead">tracesift never holds the whole file in memory. It keeps a small index and goes back to the file for text.</p>
+
+<h2>Reading the file</h2>
+<p>A background worker reads a plain file in 4 MB pieces, so the page stays responsive and a Cancel button works throughout. The pieces are split into lines by byte, not by character. In UTF-8 the line feed byte never appears inside a longer character, so a character cut in half between two pieces is whole again by the time its line is read.</p>
+<p>Each line is parsed once. The values for time, level, duration and trace id are taken out, and the parsed line is thrown away.</p>
+
+<h2>The index</h2>
+<p>For every line the index holds 34 bytes:</p>
+<div class="wide"><table>
+<thead><tr><th>What</th><th>Size</th><th>Used for</th></tr></thead>
+<tbody>
+<tr><th>Position in the file</th><td>8 bytes</td><td>Reading the line again.</td></tr>
+<tr><th>Length</th><td>4 bytes</td><td>Reading the line again.</td></tr>
+<tr><th>Time</th><td>8 bytes</td><td>The error chart and time filters.</td></tr>
+<tr><th>Duration</th><td>8 bytes</td><td>The latency chart and percentiles.</td></tr>
+<tr><th>Trace number</th><td>4 bytes</td><td>Finding every line of a trace.</td></tr>
+<tr><th>Level</th><td>1 byte</td><td>Level buttons and the error chart.</td></tr>
+<tr><th>Flag</th><td>1 byte</td><td>Marks a bad line.</td></tr>
+</tbody></table></div>
+<p>One copy of each distinct trace id is kept as well. The 1 GB test file, with 4.75 million lines, needed 162 MB of index plus 864,170 trace ids. Memory grows with the number of lines, not with the size of the file.</p>
+<p>When lines have to be shown, searched or exported, they are read from the file by position. Lines that sit close together are fetched in one read.</p>
+
+<h2>Percentiles are exact</h2>
+<p>Every duration is in the index, so p50, p95 and p99 come from sorting all the durations in the current selection. Nothing is sampled or estimated, and there is no error bound to state. The method is nearest rank: p95 is the smallest logged value that at least 95% of the values do not exceed, so it is always a value that occurs in the file. The histogram uses bars of equal width on a log scale, because latency usually has a long tail.</p>
+
+<h2>Traces and the waterfall</h2>
+<p>Opening a trace reads all lines with that trace id and groups them by span id. A span's bar comes from the line that reports its duration. A span with no duration is drawn dashed, from its first line to its last. A line that has a duration but no span id is drawn as a span of its own. Spans are nested by parent span id; a span whose parent is not in the file is shown at the top level and says so when you point at it.</p>
+
+<h2>Gzip</h2>
+<p>A gzip file can only be read from the start, so there is no way to jump to a line later. While it is indexed, the decompressed text is written to the browser's private storage for this site (called OPFS), and lines are read back from there. That copy is deleted when you open another file. If the tab is closed first, it is deleted the next time a gzip file is opened here.</p>
+<p>Limits that follow from this: you need free disk space for the decompressed text; where private storage is not available, as in some private windows, the text is kept in memory and anything over 512 MB is refused; and a file made of several gzip parts joined together is only partly read, which the page tells you.</p>
+
+<h2>Privacy</h2>
+<p>The page has no server and makes no network requests once it has loaded. This is enforced twice: the page's content security policy forbids all connections, and a test fails if code that could send data is added. Nothing about your file is kept after you leave. The only things stored are your light or dark theme choice and, for a gzip file, the temporary copy described above.</p>
+
+<h2>Measured performance</h2>
+<p>Median of three runs with made-up logs of about 210 bytes a line, on 26 December 2026: a MacBook with an Apple M4 Max and 48 GB of memory, macOS 15.7.9, Chrome 159, headless with a new profile. Other programs were running and the files were probably in the disk cache already, so a first read from a slow disk will take longer.</p>
+<div class="wide"><table>
+<thead><tr><th></th><th>100 MB, 475,267 lines</th><th>1 GB, 4,753,594 lines</th><th>100 MB as gzip (11.7 MB)</th></tr></thead>
+<tbody>
+<tr><th>Open until the charts are drawn</th><td>0.57 s</td><td>5.68 s</td><td>0.68 s</td></tr>
+<tr><th>Search the text</th><td>0.34 s</td><td>3.08 s</td><td>0.31 s</td></tr>
+<tr><th>Search a field</th><td>0.40 s</td><td>4.05 s</td><td>0.38 s</td></tr>
+<tr><th>Hide one level</th><td>0.01 s</td><td>0.06 s</td><td>0.01 s</td></tr>
+<tr><th>Page memory, highest while loading</th><td>210 MB</td><td>552 MB</td><td>258 MB</td></tr>
+<tr><th>Page memory, highest in the whole run</th><td>269 MB</td><td>959 MB</td><td>340 MB</td></tr>
+</tbody></table></div>
+<p>Page memory is the resident size of the Chrome process that runs the page, which is 104 MB before a file is opened.</p>
+
+<h2>Limits</h2>
+<ul>
+<li>1 GB is the largest file tested.</li>
+<li>A single line over 32 MB is counted as a bad line.</li>
+<li>At most 16.7 million distinct trace ids are tracked. Lines beyond that are still shown, without a trace link, and the page says how many.</li>
+<li>The trace view uses the first 5,000 lines of a trace and draws up to 1,000 spans.</li>
+<li>The line panel shows the first 1 MB of a longer line.</li>
+<li>An export is put together in the browser before it is saved, so a very large one needs room for a second copy.</li>
+<li>One file at a time, and the file is not followed as it grows.</li>
+<li>Tested in Chrome only.</li>
+</ul>
+
+<h2>Scripts in the repository</h2>
+<p>The app needs no installation. These scripts are for people working on it, and need Node 20 or later.</p>
+<div class="wide"><table>
+<thead><tr><th>Command</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><th><code>npm start</code></th><td>Serves the app at <code>http://localhost:4725/</code>. Add <code>-- 4780</code> for another port.</td></tr>
+<tr><th><code>npm test</code></th><td>Runs the unit tests.</td></tr>
+<tr><th><code>npm run generate -- 100MB out.jsonl</code></th><td>Writes a made-up log file of about that size. Sizes take KB, MB or GB.</td></tr>
+<tr><th><code>npm run bench -- out.jsonl</code></th><td>Opens the file in headless Chrome and reports times and memory. Needs Node 22 and Chrome; set <code>CHROME</code> to its path if it is not in the usual place on macOS.</td></tr>
+<tr><th><code>node tools/docs-tables.mjs</code></th><td>Rewrites the field and level tables on the Log formats page from the code.</td></tr>
+</tbody></table></div>
+</main>
+<footer>tracesift is open source under the MIT licence. These pages describe version 0.1.</footer>
+</body>
+</html>

@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="description" content="What tracesift does, who it is for, and how its parts fit together.">
+<title>tracesift: explore large JSON log files in the browser</title>
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="docs.css">
+</head>
+<body>
+<header><div>
+<strong><a href="index.html">tracesift</a></strong>
+<nav aria-label="Documentation"><a href="index.html" aria-current="page">Overview</a><a href="formats.html">Log formats</a><a href="search.html">Searching</a><a href="how-it-works.html">How it works</a><a href="https://github.com/ragnar-lothbrok/tracesift">Source</a></nav>
+<a class="button" href="../">Open the app</a>
+</div></header>
+<main>
+<h1>Explore large JSON log files in the browser</h1>
+<p class="lead">tracesift opens a log file of a gigabyte or more, lets you filter it, shows when errors happened and how slow things were, and follows one request through its trace. The file stays on your computer.</p>
+<p><a class="button" href="../">Open the app</a> &nbsp; Press "Try the sample" there to look around with made-up data.</p>
+<img src="screenshot.png" width="1920" height="1200" alt="The sample file open in tracesift: a search box and level buttons, a chart of errors over time, a latency histogram with p50, p95 and p99 marked, and the table of log lines.">
+
+<h2>Who it is for</h2>
+<p>Developers and people on call who have been handed a log file and a question, such as "what went wrong around ten o'clock?" or "why was checkout slow?". It suits files that are too big for a text editor, and logs you may not paste into an online tool, because nothing is uploaded and there is nothing to install.</p>
+<p>It is not a log platform. It does not collect logs, keep them, or watch a file as it grows.</p>
+
+<h2>What it does</h2>
+<ul class="cards">
+<li><b>Opens big files</b>Reads <code>.jsonl</code> and <code>.ndjson</code>, plain or gzipped, as a stream. A 1 GB file opened in under six seconds on the test machine.</li>
+<li><b>Finds the fields for you</b>Recognises time, level, message, trace id, span id and duration from common loggers. You can correct any of them.</li>
+<li><b>Filters</b>Search the text, test a field with <code>status&gt;=500</code>, switch levels off, or click and drag on a chart.</li>
+<li><b>Errors over time</b>A chart of error and fatal lines, so a burst stands out. Click a bar to see its lines.</li>
+<li><b>Latency</b>A histogram with exact p50, p95 and p99 for whatever the filters have left.</li>
+<li><b>Traces</b>All lines of one trace id together, with a waterfall when the lines carry timings. A list ranks traces by errors, duration or size.</li>
+<li><b>Bad lines are kept</b>Lines that are not valid JSON are counted and listed with the reason, never dropped quietly.</li>
+<li><b>Export</b>Save the filtered lines as a new <code>.jsonl</code> file.</li>
+</ul>
+
+<h2>How the parts fit</h2>
+<ol class="flow">
+<li><b>Your file</b>Stays on disk. The browser reads pieces of it when asked.</li>
+<li><b>Background worker</b>Splits the file into lines and reads each one once.</li>
+<li><b>Index</b>A few numbers per line: where it is, its time, level, duration and trace. No text.</li>
+<li><b>The page</b>Charts and filters come from the index. Text is read from the file again only for the lines on screen.</li>
+</ol>
+<p>That is why memory stays far below the size of the file. <a href="how-it-works.html">How it works</a> has the details, the measured numbers and the limits.</p>
+
+<h2>Read next</h2>
+<ul>
+<li><a href="formats.html">Log formats</a>: what a file must look like, which field names are recognised, and how times, levels and durations are read.</li>
+<li><a href="search.html">Searching</a>: the search box, with examples.</li>
+<li><a href="how-it-works.html">How it works</a>: the index, gzip, privacy, performance, limits and the scripts in the repository.</li>
+<li><a href="https://github.com/ragnar-lothbrok/tracesift/blob/main/CONTRIBUTING.md">Contributing</a>: how to run the tests and propose a change.</li>
+</ul>
+</main>
+<footer>tracesift is open source under the MIT licence. These pages describe version 0.1.</footer>
+</body>
+</html>

@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="description" content="The file format tracesift reads, the field names it recognises, and how it reads times, levels and durations.">
+<title>Log formats - tracesift</title>
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="docs.css">
+</head>
+<body>
+<header><div>
+<strong><a href="index.html">tracesift</a></strong>
+<nav aria-label="Documentation"><a href="index.html">Overview</a><a href="formats.html" aria-current="page">Log formats</a><a href="search.html">Searching</a><a href="how-it-works.html">How it works</a><a href="https://github.com/ragnar-lothbrok/tracesift">Source</a></nav>
+<a class="button" href="../">Open the app</a>
+</div></header>
+<main>
+<h1>Log formats</h1>
+<p class="lead">tracesift reads files with one JSON object per line. This page says exactly what is accepted and how each value is read.</p>
+
+<h2>The file</h2>
+<ul>
+<li>One JSON object on each line, in UTF-8. This is the format called JSON Lines or NDJSON. The name of the file does not matter.</li>
+<li>Lines may end with a line feed or with a carriage return and line feed. The last line does not need an ending.</li>
+<li>A gzipped file is recognised by its content, not by its name.</li>
+<li>Blank lines are skipped and counted. Line numbers still match a text editor.</li>
+<li>A line that is not valid JSON, or is valid JSON but not an object (a number, a string, an array), is a <em>bad line</em>. It is kept, counted and shown under the "bad lines" button with the reason.</li>
+</ul>
+<pre><code>{"time":"2026-01-15T10:07:25.471Z","level":"info","service":"gateway","msg":"GET /products received","traceId":"7581b0f9","spanId":"a1"}
+{"time":"2026-01-15T10:07:26.840Z","level":"error","service":"payment","msg":"charge card failed","traceId":"7581b0f9","spanId":"b2","parentSpanId":"a1","durationMs":1140.5}</code></pre>
+<p>Not supported: a file that is one big JSON array, indented JSON that spans several lines, and OTLP export files where each line holds a whole batch.</p>
+
+<h2>Roles</h2>
+<p>tracesift looks for nine roles. None is required: without a duration there is no latency chart, without a trace id there is no trace view, and the rest still works.</p>
+<div class="wide"><table>
+<thead><tr><th>Role</th><th>Used for</th></tr></thead>
+<tbody>
+<tr><th>Time</th><td>The time column, the error chart, time filters, and placing spans in a waterfall.</td></tr>
+<tr><th>Level</th><td>The level buttons and the error chart, which counts error and fatal.</td></tr>
+<tr><th>Message</th><td>The message column and span names.</td></tr>
+<tr><th>Trace id</th><td>Grouping lines into traces.</td></tr>
+<tr><th>Span id</th><td>Grouping the lines of a trace into spans.</td></tr>
+<tr><th>Parent span id</th><td>Nesting spans in the waterfall.</td></tr>
+<tr><th>Duration</th><td>The latency chart, the percentiles and the length of a span.</td></tr>
+<tr><th>End time</th><td>Working out a duration when a line has a start and an end but no duration.</td></tr>
+<tr><th>Service</th><td>The label next to a span.</td></tr>
+</tbody></table></div>
+
+<h2>How fields are guessed</h2>
+<p>The first 500 valid lines are examined, looking no further than the first few megabytes. For each role, the field names below are tried in order. A name only counts if at least 80% of its sample values can be read for that role, so a field called <code>time</code> holding the word "yesterday" is passed over.</p>
+<p>Names are compared in lower case with <code>_</code>, <code>-</code>, <code>.</code>, <code>@</code> and spaces removed, which makes <code>trace_id</code>, <code>traceId</code> and <code>trace.id</code> the same name. Fields inside objects are found up to four levels deep, by their full path (<code>context.trace_id</code>) or by their last part. A name matched in full wins over one matched only by its last part.</p>
+<div class="wide">
+<!-- generated:fields -->
+<table>
+<thead><tr><th>Role</th><th>Names tried, best first</th></tr></thead>
+<tbody>
+<tr><th>Time</th><td><code>timestamp</code> <code>time</code> <code>ts</code> <code>starttimeunixnano</code> <code>starttime</code> <code>timeunixnano</code> <code>datetime</code> <code>eventtime</code> <code>asctime</code> <code>date</code> <code>observedtimeunixnano</code> <code>observedtimestamp</code> <code>t</code></td></tr>
+<tr><th>Level</th><td><code>level</code> <code>severitytext</code> <code>severity</code> <code>loglevel</code> <code>levelname</code> <code>lvl</code> <code>severitynumber</code> <code>levelno</code></td></tr>
+<tr><th>Message</th><td><code>message</code> <code>msg</code> <code>event</code> <code>body</code> <code>bodystringvalue</code> <code>text</code> <code>log</code> <code>name</code></td></tr>
+<tr><th>Trace id</th><td><code>traceid</code> <code>contexttraceid</code> <code>ddtraceid</code> <code>logginggoogleapiscom/trace</code> <code>correlationid</code> <code>requestid</code> <code>reqid</code> <code>xrequestid</code></td></tr>
+<tr><th>Span id</th><td><code>spanid</code> <code>contextspanid</code> <code>ddspanid</code> <code>logginggoogleapiscom/spanid</code></td></tr>
+<tr><th>Parent span id</th><td><code>parentspanid</code> <code>parentid</code> <code>parentspan</code></td></tr>
+<tr><th>Duration</th><td><code>durationms</code> <code>duration</code> <code>responsetimems</code> <code>responsetime</code> <code>elapsedms</code> <code>latencyms</code> <code>elapsed</code> <code>latency</code> <code>durationnano</code> <code>durationns</code> <code>durationus</code> <code>durationseconds</code> <code>durationsec</code> <code>durations</code> <code>eventduration</code> <code>processtime</code> <code>took</code></td></tr>
+<tr><th>End time</th><td><code>endtimeunixnano</code> <code>endtime</code></td></tr>
+<tr><th>Service</th><td><code>servicename</code> <code>service</code> <code>resourceservicename</code> <code>resourceattributesservicename</code> <code>app</code> <code>logger</code> <code>component</code></td></tr>
+</tbody>
+</table>
+<!-- /generated -->
+</div>
+<div class="note">A field that first appears after the sample is not guessed and is not in the lists. Open <b>Fields</b>, type its name in "Field not listed?", press Enter, choose it for a role, and press <b>Read again with these fields</b>.</div>
+
+<h2>Times</h2>
+<ul>
+<li>ISO 8601 text such as <code>2026-01-15T10:20:30.123Z</code>, with a <code>T</code> or a space, a dot or a comma before the fraction, and an optional zone such as <code>+05:30</code>.</li>
+<li>Numbers, or text made only of digits, since 1970. The unit is told from the size: below 10<sup>11</sup> is seconds, below 10<sup>14</sup> milliseconds, below 10<sup>17</sup> microseconds, and anything larger nanoseconds.</li>
+<li>Other date text that the browser can parse, as long as it has a four-digit year and a clock time.</li>
+</ul>
+<p>A time without a zone is read as UTC, and all times are shown in UTC, so the same file looks the same on every computer. A line whose time cannot be read stays in the table and is left out of the error chart; the chart says how many there are.</p>
+
+<h2>Levels</h2>
+<p>Level words are matched in any case. OpenTelemetry forms such as <code>INFO2</code> are accepted too.</p>
+<div class="wide">
+<!-- generated:levels -->
+<table>
+<thead><tr><th>Shown as</th><th>Words that mean it</th></tr></thead>
+<tbody>
+<tr><th>trace</th><td><code>trace</code> <code>verbose</code> <code>silly</code> <code>finest</code> <code>finer</code></td></tr>
+<tr><th>debug</th><td><code>debug</code> <code>dbg</code> <code>fine</code></td></tr>
+<tr><th>info</th><td><code>info</code> <code>information</code> <code>notice</code> <code>inf</code> <code>http</code> <code>log</code> <code>default</code> <code>config</code></td></tr>
+<tr><th>warn</th><td><code>warn</code> <code>warning</code> <code>wrn</code></td></tr>
+<tr><th>error</th><td><code>error</code> <code>err</code> <code>severe</code> <code>exception</code></td></tr>
+<tr><th>fatal</th><td><code>fatal</code> <code>critical</code> <code>crit</code> <code>alert</code> <code>emergency</code> <code>emerg</code> <code>panic</code> <code>dpanic</code></td></tr>
+</tbody>
+</table>
+<!-- /generated -->
+</div>
+<p>Numbers mean different things in different loggers, so the scale is chosen from the name of the field:</p>
+<div class="wide"><table>
+<thead><tr><th>Field name ends in</th><th>Scale</th><th>trace</th><th>debug</th><th>info</th><th>warn</th><th>error</th><th>fatal</th></tr></thead>
+<tbody>
+<tr><th><code>severityNumber</code></th><td>OpenTelemetry</td><td>1 to 4</td><td>5 to 8</td><td>9 to 12</td><td>13 to 16</td><td>17 to 20</td><td>21 to 24</td></tr>
+<tr><th><code>levelno</code></th><td>Python</td><td>below 10</td><td>10 to 19</td><td>20 to 29</td><td>30 to 39</td><td>40 to 49</td><td>50 and up</td></tr>
+<tr><th>anything else</th><td>pino, bunyan</td><td>10 to 19</td><td>20 to 29</td><td>30 to 39</td><td>40 to 49</td><td>50 to 59</td><td>60 and up</td></tr>
+</tbody></table></div>
+<p>A level that is not recognised is shown as "no level" and can be filtered like the others.</p>
+
+<h2>Durations</h2>
+<ul>
+<li>A number is read in the unit chosen under Fields.</li>
+<li>Text with its own unit wins over that choice: <code>"1.5s"</code>, <code>"250ms"</code>, <code>"80us"</code>, <code>"1200ns"</code>, and Go style such as <code>"1m2.5s"</code>.</li>
+<li>Negative values and other text are treated as no duration.</li>
+</ul>
+<p>The unit is guessed from the field name: names ending in <code>ms</code> or <code>millis</code> are milliseconds, <code>ns</code> or <code>nanos</code> nanoseconds, <code>us</code> or <code>micros</code> microseconds, and <code>duration_s</code>, <code>sec</code>, <code>secs</code> or <code>seconds</code> seconds. When the name says nothing, milliseconds are assumed and the Fields line says "assumed", so check it before trusting the percentiles.</p>
+<p>A line that reports a duration is taken to have been written when the work finished, so its span starts one duration earlier. If the time field has "start" in its name, or there is an end time field, the time is taken as the start instead. You can switch this under Fields with "Time is when work".</p>
+
+<h2>Loggers checked by the tests</h2>
+<div class="wide"><table>
+<thead><tr><th>Logger</th><th>What is recognised</th></tr></thead>
+<tbody>
+<tr><th>pino, bunyan</th><td>Numeric <code>level</code>, <code>time</code> in milliseconds, <code>msg</code>, <code>responseTime</code>, and <code>req.id</code> as the trace when there is no trace id.</td></tr>
+<tr><th>winston</th><td class="names"><code>timestamp</code> with or without a zone, <code>level</code>, <code>message</code>.</td></tr>
+<tr><th>structlog, Python JSON logs</th><td><code>event</code>, <code>timestamp</code>, <code>level</code>, <code>levelname</code>, <code>levelno</code>, durations in seconds such as <code>duration_s</code>.</td></tr>
+<tr><th>OpenTelemetry-style records</th><td><code>traceId</code>, <code>spanId</code>, <code>parentSpanId</code>, <code>severityNumber</code>, <code>timeUnixNano</code>, <code>body.stringValue</code>, and spans with <code>start_time</code> and <code>end_time</code>.</td></tr>
+<tr><th>Elastic-style keys</th><td>Keys with dots or an at sign, such as <code>@timestamp</code>, <code>log.level</code> and <code>trace.id</code>, flat or nested.</td></tr>
+</tbody></table></div>
+
+<h2>What an export contains</h2>
+<p><b>Export lines</b> writes the lines the filters left, in file order, with the same bytes they had in the file, each ended by a line feed (a carriage return at the end of a line is dropped). Bad lines are included when they are in the selection. The result opens in tracesift again.</p>
+</main>
+<footer>tracesift is open source under the MIT licence. These pages describe version 0.1.</footer>
+</body>
+</html>

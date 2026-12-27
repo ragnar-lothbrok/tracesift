@@ -31,7 +31,7 @@ jobs:
       group: pages
     steps:
       - uses: actions/checkout@v4
-      - run: mkdir _site && cp -r index.html style.css icon.svg src _site/
+      - run: mkdir _site && cp -r index.html style.css icon.svg src docs _site/
       - uses: actions/upload-pages-artifact@v3
       - id: deploy
         uses: actions/deploy-pages@v4
