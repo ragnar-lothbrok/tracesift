@@ -46,3 +46,19 @@ test('docs pages load nothing from outside and every local link exists', () => {
   }
   assert.doesNotMatch(read('docs.css'), /@import|url\(/);
 });
+
+test('the README and the docs site give the same steps to run it locally', () => {
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  const inReadme = /\n## Run it locally\n([\s\S]*?)\n## /.exec(readme)[1];
+  const onSite = /<h2 id="run-it-locally">([\s\S]*?)<h2/.exec(read('index.html'))[1];
+  const lines = (blocks) => blocks.flatMap((m) => m[1].split('\n')).map((l) => l.trim()).filter(Boolean);
+  const fromReadme = lines([...inReadme.matchAll(/```bash\n([\s\S]*?)```/g)]);
+  const fromSite = lines([...onSite.matchAll(/<pre><code>([\s\S]*?)<\/code><\/pre>/g)]);
+  assert.deepEqual(fromSite, fromReadme);
+  assert.deepEqual(fromReadme, ['node --version', 'git clone https://github.com/ragnar-lothbrok/tracesift', 'cd tracesift', 'npm start', 'npm start -- 4780', 'npm test']);
+  // What the reader is told to expect must be the same in both.
+  for (const said of ['tracesift is at http://localhost:4725/', '11,105 lines', 'fail 0', 'Ctrl+C', 'Node 20 or later']) {
+    assert.ok(inReadme.includes(said), `README: ${said}`);
+    assert.ok(onSite.includes(said), `docs: ${said}`);
+  }
+});

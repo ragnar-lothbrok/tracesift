@@ -40,7 +40,48 @@ To run your own copy or work on it: Node 20 or later. Nothing else.
 4. Click a line, then **Show whole trace**. Or open the **Traces** tab to list the traces with the most errors or the longest duration.
 5. **Export lines** saves what the filters left as a new `.jsonl` file.
 
-To run your own copy, see [Development](#development). The [documentation](https://ragnar-lothbrok.github.io/tracesift/docs/) goes further into [log formats](https://ragnar-lothbrok.github.io/tracesift/docs/formats.html), [searching](https://ragnar-lothbrok.github.io/tracesift/docs/search.html) and [how it works](https://ragnar-lothbrok.github.io/tracesift/docs/how-it-works.html).
+To run your own copy, see [Run it locally](#run-it-locally). The [documentation](https://ragnar-lothbrok.github.io/tracesift/docs/) goes further into [log formats](https://ragnar-lothbrok.github.io/tracesift/docs/formats.html), [searching](https://ragnar-lothbrok.github.io/tracesift/docs/search.html) and [how it works](https://ragnar-lothbrok.github.io/tracesift/docs/how-it-works.html).
+
+## Run it locally
+
+You do not have to: the page linked above works as it is, and your files stay on your computer either way. Run your own copy if you want to work offline, pin a version, or change the code.
+
+You need Git, Node 20 or later and a Chromium-based browser such as Chrome. There are no dependencies, so there is no install step and nothing to build.
+
+1. Check your Node version. It should print `v20` or higher.
+
+   ```bash
+   node --version
+   ```
+
+2. Get the code.
+
+   ```bash
+   git clone https://github.com/ragnar-lothbrok/tracesift
+   cd tracesift
+   ```
+
+3. Start the local server. It prints `tracesift is at http://localhost:4725/` and keeps running.
+
+   ```bash
+   npm start
+   ```
+
+4. Open `http://localhost:4725/` in the browser and press **Try the sample**. You should see two charts and a table of 11,105 lines. There is no sign-in. The documentation pages are at `http://localhost:4725/docs/`.
+
+If port 4725 is taken, pick another one. The server prints the address it is using.
+
+```bash
+npm start -- 4780
+```
+
+To run the tests, open a second terminal in the same folder. The summary at the end should say `fail 0`.
+
+```bash
+npm test
+```
+
+To stop the server, press Ctrl+C in the terminal where it is running. Nothing else is left running, and deleting the folder removes everything.
 
 ## Searching
 
@@ -127,20 +168,11 @@ The script looks for Chrome in its usual place on macOS. Anywhere else, give the
 
 ## Development
 
-You need Node 20 or later. The project has no dependencies, neither to run nor to develop, so there is no `npm install` step, no lockfile and no build. The browser loads the files in `src` as they are.
-
-```bash
-git clone https://github.com/ragnar-lothbrok/tracesift
-cd tracesift
-npm start        # then open http://localhost:4725/
-npm test
-```
-
-`npm start` keeps running until you press Ctrl+C. For another port, use `npm start -- 4780`. The documentation pages are served from the same place, at `/docs/`. Only the benchmark needs a newer Node, version 22.
+Start with [Run it locally](#run-it-locally). The project has no dependencies, neither to run nor to develop, so there is no `npm install` step, no lockfile and no build. The browser loads the files in `src` as they are, so after editing a file you only reload the page. Only the benchmark needs a newer Node, version 22.
 
 ### Tests
 
-`npm test` runs the one test suite, 35 unit tests that finish in well under a second. They cover line splitting (pieces cut at every possible place, characters of several bytes, both line endings, a missing final newline), bad lines, field detection for each supported logger, percentiles against known answers, search, the waterfall, and reading lines back from a file. Two more groups guard the project itself: one fails if code that could send data anywhere is added, and one fails if the documentation pages disagree with the code.
+`npm test` runs the one test suite, unit tests that finish in well under a second. They cover line splitting (pieces cut at every possible place, characters of several bytes, both line endings, a missing final newline), bad lines, field detection for each supported logger, percentiles against known answers, search, the waterfall, and reading lines back from a file. Two more groups guard the project itself: one fails if code that could send data anywhere is added, and one fails if the documentation pages disagree with the code.
 
 GitHub Actions runs the tests on Node 20, 22 and 24 for every push, then publishes the app and the documentation. The page itself has no automated browser tests. It is checked by hand, and `npm run bench` drives a real Chrome through loading, searching, exporting and cancelling.
 

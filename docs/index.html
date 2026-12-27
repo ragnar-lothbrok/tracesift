@@ -12,7 +12,7 @@
 <body>
 <header><div>
 <strong><a href="index.html">tracesift</a></strong>
-<nav aria-label="Documentation"><a href="index.html" aria-current="page">Overview</a><a href="formats.html">Log formats</a><a href="search.html">Searching</a><a href="how-it-works.html">How it works</a><a href="https://github.com/ragnar-lothbrok/tracesift">Source</a></nav>
+<nav aria-label="Documentation"><a href="index.html" aria-current="page">Overview</a><a href="index.html#run-it-locally">Run it locally</a><a href="formats.html">Log formats</a><a href="search.html">Searching</a><a href="how-it-works.html">How it works</a><a href="https://github.com/ragnar-lothbrok/tracesift">Source</a></nav>
 <a class="button" href="../">Open the app</a>
 </div></header>
 <main>
@@ -45,6 +45,25 @@
 <li><b>The page</b>Charts and filters come from the index. Text is read from the file again only for the lines on screen.</li>
 </ol>
 <p>That is why memory stays far below the size of the file. <a href="how-it-works.html">How it works</a> has the details, the measured numbers and the limits.</p>
+
+<h2 id="run-it-locally">Run it locally</h2>
+<p>You do not have to: the <a href="../">app on this site</a> works as it is, and your files stay on your computer either way. Run your own copy if you want to work offline, pin a version, or change the code.</p>
+<p>You need <b>Git</b>, <b>Node 20 or later</b> and a Chromium-based browser such as Chrome. There are no dependencies, so there is no install step and nothing to build.</p>
+<ol>
+<li>Check your Node version. It should print <code>v20</code> or higher.
+<pre><code>node --version</code></pre></li>
+<li>Get the code.
+<pre><code>git clone https://github.com/ragnar-lothbrok/tracesift
+cd tracesift</code></pre></li>
+<li>Start the local server. It prints <code>tracesift is at http://localhost:4725/</code> and keeps running.
+<pre><code>npm start</code></pre></li>
+<li>Open <code>http://localhost:4725/</code> in the browser and press <b>Try the sample</b>. You should see two charts and a table of 11,105 lines. There is no sign-in. These pages are at <code>http://localhost:4725/docs/</code>.</li>
+</ol>
+<p>If port 4725 is taken, pick another one. The server prints the address it is using.</p>
+<pre><code>npm start -- 4780</code></pre>
+<p>To run the tests, open a second terminal in the same folder. The summary at the end should say <code>fail 0</code>.</p>
+<pre><code>npm test</code></pre>
+<p>To stop the server, press Ctrl+C in the terminal where it is running. Nothing else is left running, and deleting the folder removes everything.</p>
 
 <h2>Read next</h2>
 <ul>
