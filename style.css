@@ -92,12 +92,25 @@ th { font-weight: 600; position: sticky; top: 0; background: var(--surface); }
 #lines { display: flex; flex-direction: column; overflow: hidden; }
 #traces { overflow: auto; padding: 8px 12px; }
 #traces td button { padding: 0; border: 0; background: none; color: var(--accent); text-decoration: underline; font-family: ui-monospace, Menlo, Consolas, monospace; }
-.row { display: grid; grid-template-columns: 86px 176px 66px 84px 104px minmax(0, 1fr); gap: 0 10px; height: 26px; line-height: 26px; padding: 0 12px; font-size: 13px; }
+.row { display: grid; grid-template-columns: 86px 176px 66px 84px 104px var(--extra,) minmax(0, 3fr); gap: 0 10px; height: 26px; line-height: 26px; padding: 0 12px; font-size: 13px; }
 .row > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .row .num { text-align: right; }
 .row .mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; }
 .row .dot { margin-right: 6px; }
 .row.head { font-weight: 600; border-bottom: 1px solid var(--line); padding-right: 24px; }
+.row.head .col { display: flex; gap: 2px; align-items: center; }
+.row.head .col button { border: 0; background: none; padding: 0 3px; font: inherit; line-height: 22px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.row.head .col button:first-child { font-weight: 600; text-decoration: underline dotted; text-underline-offset: 3px; }
+.row.head .col button:hover { background: var(--hover); }
+#fieldtools { display: flex; gap: 6px; align-items: center; }
+#field { width: 170px; }
+.values { width: 100%; border-collapse: collapse; font-size: 13px; }
+.values th, .values td { text-align: left; padding: 3px 8px 3px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+.values td.num, .values th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.values td:first-child { overflow-wrap: anywhere; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; }
+.values .share { width: 30%; min-width: 60px; }
+.values .share i { display: block; height: 10px; min-width: 1px; margin-top: 4px; border-radius: 2px; background: var(--blue); }
+.values button { padding: 1px 8px; font-size: 12px; }
 #scroller { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; overflow-anchor: none; }
 #scroller:focus-visible { outline-offset: -2px; }
 #window { position: sticky; top: 0; overflow: hidden; }
@@ -136,9 +149,11 @@ pre { font: 12.5px/1.5 ui-monospace, Menlo, Consolas, monospace; background: var
   header { padding: 8px 10px; }
   #charts { grid-template-columns: minmax(0, 1fr); }
   #lines, #traces { height: 70vh; }
-  .row { grid-template-columns: 92px 58px 60px minmax(0, 1fr); gap: 0 6px; padding: 0 8px; }
+  .row { grid-template-columns: 92px 58px 60px var(--extra,) minmax(0, 3fr); gap: 0 6px; padding: 0 8px; }
   .row > :nth-child(1), .row > :nth-child(5) { display: none; }
   .row.head { padding-right: 8px; }
+  #fieldtools { flex: 1 1 100%; flex-wrap: wrap; }
+  #field { flex: 1; width: auto; min-width: 0; }
   #levels small { display: none; }
   #levels button { padding: 5px 8px; }
   #loading p { min-width: 100%; }

@@ -36,7 +36,7 @@
 <tr><th>Level</th><td>1 byte</td><td>Level buttons and the error chart.</td></tr>
 <tr><th>Flag</th><td>1 byte</td><td>Marks a bad line.</td></tr>
 </tbody></table></div>
-<p>One copy of each distinct trace id is kept as well. The 1 GB test file, with 4.75 million lines, needed 162 MB of index plus 864,170 trace ids. Memory grows with the number of lines, not with the size of the file.</p>
+<p>A file with OTLP batches needs 38 bytes a row: 4 more to say which record of its line a row is. One copy of each distinct trace id is kept as well. The 1 GB test file, with 4.75 million lines, needed 162 MB of index plus 864,170 trace ids. Memory grows with the number of lines, not with the size of the file.</p>
 <p>When lines have to be shown, searched or exported, they are read from the file by position. Lines that sit close together are fetched in one read.</p>
 
 <h2>Percentiles are exact</h2>
@@ -45,12 +45,18 @@
 <h2>Traces and the waterfall</h2>
 <p>Opening a trace reads all lines with that trace id and groups them by span id. A span's bar comes from the line that reports its duration. A span with no duration is drawn dashed, from its first line to its last. A line that has a duration but no span id is drawn as a span of its own. Spans are nested by parent span id; a span whose parent is not in the file is shown at the top level and says so when you point at it.</p>
 
+<h2>Several files</h2>
+<p>Files opened together are treated as one long text: each file in turn, in name order, with a line break added where a file does not end with one. The index notes where each file starts, which is how a row knows its file and its line number there. Each gzipped file gets its own temporary copy.</p>
+
+<h2>Columns and top values</h2>
+<p>The index holds no field values beyond time, level, duration and trace. Extra columns are filled by parsing the lines on screen. Top values parses every line of the selection once and counts in memory, up to 50,000 different values, so on a big file it takes about as long as a field search. It can be stopped.</p>
+
 <h2>Gzip</h2>
 <p>A gzip file can only be read from the start, so there is no way to jump to a line later. While it is indexed, the decompressed text is written to the browser's private storage for this site (called OPFS), and lines are read back from there. That copy is deleted when you open another file. If the tab is closed first, it is deleted the next time a gzip file is opened here.</p>
 <p>Limits that follow from this: you need free disk space for the decompressed text; where private storage is not available, as in some private windows, the text is kept in memory and anything over 512 MB is refused; and a file made of several gzip parts joined together is only partly read, which the page tells you.</p>
 
 <h2>Privacy</h2>
-<p>The page has no server and makes no network requests once it has loaded. This is enforced twice: the page's content security policy forbids all connections, and a test fails if code that could send data is added. Nothing about your file is kept after you leave. The only things stored are your light or dark theme choice and, for a gzip file, the temporary copy described above.</p>
+<p>The page has no server and makes no network requests once it has loaded. This is enforced twice: the page's content security policy forbids all connections, and a test fails if code that could send data is added. Nothing about your file is kept after you leave. The only things stored are your light or dark theme choice and, for a gzip file, the temporary copy described above. A view link is put on your clipboard when you ask for it and is not kept anywhere by the page.</p>
 
 <h2>Measured performance</h2>
 <p>Median of three runs with made-up logs of about 210 bytes a line, on 26 December 2026: a MacBook with an Apple M4 Max and 48 GB of memory, macOS 15.7.9, Chrome 159, headless with a new profile. Other programs were running and the files were probably in the disk cache already, so a first read from a slow disk will take longer.</p>
@@ -74,7 +80,9 @@
 <li>The trace view uses the first 5,000 lines of a trace and draws up to 1,000 spans.</li>
 <li>The line panel shows the first 1 MB of a longer line.</li>
 <li>An export is put together in the browser before it is saved, so a very large one needs room for a second copy.</li>
-<li>One file at a time, and the file is not followed as it grows.</li>
+<li>Files are not followed as they grow. Several files are not sorted by time across files.</li>
+<li>Up to 8 extra columns. Top values counts up to 50,000 different values and shows the 50 most common.</li>
+<li>OTLP metrics and protobuf files are not unpacked.</li>
 <li>Tested in Chrome only.</li>
 </ul>
 
@@ -85,7 +93,7 @@
 <tbody>
 <tr><th><code>npm start</code></th><td>Serves the app at <code>http://localhost:4725/</code>. Add <code>-- 4780</code> for another port.</td></tr>
 <tr><th><code>npm test</code></th><td>Runs the unit tests.</td></tr>
-<tr><th><code>npm run generate -- 100MB out.jsonl</code></th><td>Writes a made-up log file of about that size. Sizes take KB, MB or GB.</td></tr>
+<tr><th><code>npm run generate -- 100MB out.jsonl</code></th><td>Writes a made-up log file of about that size. Sizes take KB, MB or GB. Add <code>otlp</code> at the end for a file of OTLP span batches.</td></tr>
 <tr><th><code>npm run bench -- out.jsonl</code></th><td>Opens the file in headless Chrome and reports times and memory. Needs Node 22 and Chrome; set <code>CHROME</code> to its path if it is not in the usual place on macOS.</td></tr>
 <tr><th><code>node tools/docs-tables.mjs</code></th><td>Rewrites the field and level tables on the Log formats page from the code.</td></tr>
 </tbody></table></div>

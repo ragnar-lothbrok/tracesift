@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { detectMapping, parseTime, parseLevel, parseDuration, extractor, LEVELS } from '../src/fields.js';
+import { detectMapping, getter, parseTime, parseLevel, parseDuration, extractor, LEVELS } from '../src/fields.js';
 
 const T = Date.UTC(2026, 0, 15, 10, 20, 30, 123);
 const pick = (m, ...roles) => Object.fromEntries(roles.map((r) => [r, m[r]]));
@@ -42,15 +42,32 @@ test('dotted keys and nested objects both work', () => {
   assert.equal(read([{ '@timestamp': T, log: { level: 'ERROR' }, trace: { id: 'x' } }]).level, 'error');
 });
 
+test('paths with dots are read every way the dots allow', () => {
+  const o = { a: { 'b.c': 1, b: { d: 2 } }, 'x.y': { z: 3 }, attributes: { 'http.status_code': 200, 'k8s.pod.name': 'p' }, n: null, deep: { 'p.q': { 'r.s': 4 } } };
+  const get = (p) => getter(p)(o);
+  assert.deepEqual(['a.b.c', 'a.b.d', 'x.y.z', 'attributes.http.status_code', 'attributes.k8s.pod.name', 'deep.p.q.r.s'].map(get), [1, 2, 3, 200, 'p', 4]);
+  assert.deepEqual(['a.b.e', 'n.x.y', 'attributes.http', 'nope.a.b', 'a.b.c.d'].map(get), [undefined, undefined, undefined, undefined, undefined]);
+});
+
 test('a well-named field with the wrong kind of value is not used', () => {
   assert.equal(detectMapping([{ time: 'yesterday', ts: T, duration: 'long' }]).mapping.time, 'ts');
   assert.equal(detectMapping([{ duration: 'long' }]).mapping.duration, '');
+});
+
+test('a name found in only a few lines does not win over a common one', () => {
+  const common = Array.from({ length: 9 }, (_, i) => ({ ts: 1767225600000 + i, msg: 'm' }));
+  assert.equal(detectMapping([...common, { time: 1767225600000, msg: 'odd one out' }]).mapping.time, 'ts');
+  // With comparable counts the better name still wins.
+  assert.equal(detectMapping([...common.slice(0, 3), { time: 1767225600000 }, { time: 1767225600001 }]).mapping.time, 'time');
 });
 
 test('times', () => {
   for (const v of [T, T / 1000, T * 1000, `${T}000000`, '2026-01-15T10:20:30.123Z', '2026-01-15T15:50:30.123+05:30', '2026-01-15T05:20:30.123-0500', '2026-01-15 10:20:30,123']) assert.ok(Math.abs(parseTime(v) - T) < 0.001, String(v));
   for (const v of ['', 'soon', null, undefined, {}, true, -1, 0, '2026-13-45T00:00:00Z', '2026-01-15T10:20:30 Mars']) assert.ok(Number.isNaN(parseTime(v)), String(v));
   assert.ok(Math.abs(parseTime('2026-01-15T10:20:30.123456Z') - T - 0.456) < 0.001);
+  assert.equal(parseTime(`${T}000000`), T);
+  assert.equal(parseTime(`${T}500000`), T + 0.5);
+  assert.equal(parseTime('17682996301230000'), 17682996301230); // 17 digits are microseconds
 });
 
 test('levels on each numeric scale', () => {

@@ -23,19 +23,32 @@ export const NAMES = {
 export const normaliseName = (s) => s.toLowerCase().replace(/[_\-.@ ]/g, '');
 
 // A path such as "http.status" may be a key with a dot in it or a nested
-// object. The literal key is tried first.
+// object. The literal key is tried first, then plain nesting, then every
+// other way of reading the dots, as in attributes["http.status"].
 export function getter(path) {
   if (!path) return () => undefined;
   const keys = path.split('.');
   if (keys.length === 1) return (o) => o[path];
+  const mixed = (o, from) => {
+    for (let end = keys.length; end > from; end--) {
+      const v = o[end - from === 1 ? keys[from] : keys.slice(from, end).join('.')];
+      if (v === undefined) continue;
+      if (end === keys.length) return v;
+      if (v !== null && typeof v === 'object') {
+        const deeper = mixed(v, end);
+        if (deeper !== undefined) return deeper;
+      }
+    }
+    return undefined;
+  };
   return (o) => {
     if (o[path] !== undefined) return o[path];
     let v = o;
     for (const k of keys) {
-      if (v === null || typeof v !== 'object') return undefined;
+      if (v === null || typeof v !== 'object') return keys.length > 2 ? mixed(o, 0) : undefined;
       v = v[k];
     }
-    return v;
+    return v === undefined && keys.length > 2 ? mixed(o, 0) : v;
   };
 }
 
@@ -90,6 +103,8 @@ export function parseTime(v) {
     const mins = Number(z[2]) * 60 + Number(z[3] ?? 0);
     return z[1] === '+' ? ms - mins * 60000 : ms + mins * 60000;
   }
+  // Nanoseconds as text have more digits than a number can hold exactly.
+  if (v.length >= 18 && v.charCodeAt(0) !== 48 && /^\d+$/.test(v)) return Number(v.slice(0, -6)) + Number(v.slice(-6)) / 1e6;
   if (/^\d+(\.\d+)?$/.test(v)) return epochToMs(Number(v));
   // Other formats need a year and a clock time, or Date.parse accepts nonsense.
   if (!/\d{4}/.test(v) || !/\d:\d\d/.test(v)) return NaN;
@@ -211,7 +226,7 @@ export function detectMapping(samples) {
   const fields = listFields(samples);
   const mapping = {};
   for (const role of ROLES) {
-    let best = null;
+    const candidates = [];
     for (const f of fields) {
       const full = NAMES[role].indexOf(normaliseName(f.path));
       const leaf = NAMES[role].indexOf(normaliseName(f.path.slice(f.path.lastIndexOf('.') + 1)));
@@ -220,7 +235,15 @@ export function detectMapping(samples) {
       if (rank === -1) continue;
       const ok = f.values.filter((v) => PLAUSIBLE[role](v, f.path)).length / f.values.length;
       if (ok < 0.8) continue;
-      if (!best || rank < best.rank || (rank === best.rank && f.count > best.count)) best = { rank, count: f.count, path: f.path };
+      candidates.push({ rank, count: f.count, path: f.path });
+    }
+    // A better name loses to one found in more than twice as many lines, so
+    // a few odd lines do not decide for the whole file.
+    const most = Math.max(0, ...candidates.map((c) => c.count));
+    let best = null;
+    for (const c of candidates) {
+      if (c.count * 2 < most) continue;
+      if (!best || c.rank < best.rank || (c.rank === best.rank && c.count > best.count)) best = c;
     }
     mapping[role] = best ? best.path : '';
   }

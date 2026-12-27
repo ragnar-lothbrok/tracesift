@@ -2,7 +2,9 @@ import { ROLES, LEVELS, guessUnit, guessTimeIs } from './fields.js';
 import { count, bytes, duration, dateTime } from './format.js';
 import { errorChart, latencyChart, table, el, showTip, hideTip } from './charts.js';
 import { VirtualList } from './virtual.js';
-import { syntheticLines } from './synthetic.js';
+import { syntheticLines, syntheticOtlp } from './synthetic.js';
+import { encodeView, decodeView, sameMapping, MAX_COLUMNS } from './view.js';
+import { fieldTerm } from './values.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -32,6 +34,8 @@ function ask(type, args = {}, onProgress) {
 
 let info = null, fileName = '', result = null, tab = 'lines', traceOrder = 'errors', loadRun = 0, filterRun = 0;
 let filters = noFilters();
+let columns = []; // extra fields shown in the table
+let pendingView = null; // a view from a link, waiting for its file
 function noFilters() {
   return { levels: LEVELS.map(() => true), badOnly: false, time: null, duration: null, trace: '' };
 }
@@ -44,18 +48,25 @@ const fail = (e) => notice(/NotReadable|could not be read/i.test(e.name + e.mess
 
 // ---- opening and indexing -----------------------------------------------
 
-async function open(file) {
-  fileName = file.name;
-  document.title = `${file.name} - tracesift`;
+async function open(files) {
+  files = [...files];
+  if (!files.length) return;
+  fileName = files.length === 1 ? files[0].name : `${files.length} files`;
+  document.title = `${fileName} - tracesift`;
   filters = noFilters();
+  columns = [];
   $('q').value = '';
   $('mapping').open = false;
-  await load(`Reading ${file.name}`, (p) => ask('open', { file }, p));
+  const view = pendingView;
+  pendingView = null;
+  $('viewnote').hidden = true;
+  await load(`Reading ${fileName}`, (p) => ask('open', { files }, p), view);
 }
 
-async function load(label, start) {
+async function load(label, start, view) {
   const run = ++loadRun;
   filterRun++;
+  valuesRun = 0;
   notice('');
   closePanel();
   $('welcome').hidden = true;
@@ -72,6 +83,13 @@ async function load(label, start) {
     });
     if (run !== loadRun || !got) return;
     info = got;
+    // A view that names other fields needs the file read once more with them.
+    if (view && !info.cancelled && !sameMapping(view.mapping, info.mapping)) return load(label, (p) => ask('remap', { mapping: view.mapping }, p), view);
+    if (view) {
+      filters = view.filters;
+      columns = view.columns;
+      $('q').value = view.query;
+    }
     info.wall = performance.now() - began;
     $('loading').hidden = true;
     $('app').hidden = false;
@@ -86,10 +104,13 @@ async function load(label, start) {
 }
 
 function showInfo() {
-  $('fileinfo').textContent = `${fileName}, ${bytes(info.bytes)}, ${count(info.lines)} lines in ${(info.wall / 1000).toFixed(info.wall < 9950 ? 1 : 0)} s`;
-  $('fileinfo').title = `Index: ${bytes(info.indexBytes)} plus ${count(info.traces)} trace ids`;
+  $('fileinfo').textContent = `${fileName}, ${bytes(info.bytes)}, ${count(info.lines)} lines in ${(info.wall / 1000).toFixed(info.wall < 9950 ? 1 : 0)} s${info.batches ? `, from ${count(info.batches)} OTLP ${info.batches === 1 ? 'batch' : 'batches'}` : ''}`;
+  $('fileinfo').title = `${info.names.length > 1 ? `Read in this order: ${info.names.join(', ')}. ` : ''}Index: ${bytes(info.indexBytes)} plus ${count(info.traces)} trace ids`;
+  $('fieldlist').replaceChildren(...info.fields.slice(0, 500).map((f) => el('option', { value: f.path })));
+  showHead();
   const says = [];
   if (info.cancelled) says.push('Loading was cancelled. Only the lines read before that are shown.');
+  if (info.cancelled && info.names.length > 1) says.push(`${info.filesRead} of ${info.names.length} files were started.`);
   else if (info.note) says.push(`Reading stopped early. ${info.note}`);
   if (info.lines === 0) says.push('No lines were found in this file.');
   else if (info.bad === info.lines) says.push('No line is a JSON object. This page needs one JSON object per line; a single JSON array or indented JSON will not work.');
@@ -225,14 +246,116 @@ $('stop').addEventListener('click', () => ask('cancelQuery'));
 const levelCell = (level, bad) => el('span', {}, el('span', { class: `dot ${bad ? 'bad' : `l${level}`}` }), bad ? 'bad' : level ? LEVELS[level] : '');
 const list = new VirtualList($('scroller'), $('spacer'), $('window'), {
   rowHeight: 26,
-  fetch: (from, to) => ask('rows', { from, to }),
+  fetch: (from, to) => ask('rows', { from, to, columns }),
   onError: fail,
   render: (r) => {
     const time = dateTime(r.time);
-    return [el('span', { class: 'quiet' }, count(r.number)), el('span', { title: time }, matchMedia('(max-width: 760px)').matches ? time.slice(11) : time), levelCell(r.level, r.bad), el('span', { class: 'num' }, duration(r.duration)), el('span', { class: 'mono', title: r.trace }, r.trace), el('span', { class: 'mono' }, r.message)];
+    return [el('span', { class: 'quiet', title: info.names.length > 1 ? `${info.names[r.file]}, line ${count(r.number)}` : '' }, info.names.length > 1 ? `${r.file + 1}:${count(r.number)}` : count(r.number)), el('span', { title: time }, matchMedia('(max-width: 760px)').matches ? time.slice(11) : time), levelCell(r.level, r.bad), el('span', { class: 'num' }, duration(r.duration)), el('span', { class: 'mono', title: r.trace }, r.trace), ...r.extra.map((v) => el('span', { class: 'mono', title: v }, v)), el('span', { class: 'mono' }, r.message)];
   },
   onOpen: (r) => showLine(r.n),
 });
+
+// ---- extra columns -------------------------------------------------------
+
+function showHead() {
+  $('lines').style.setProperty('--extra', columns.map(() => 'minmax(48px, 1fr)').join(' '));
+  $('head').replaceChildren(
+    el('span', {}, info.names.length > 1 ? 'File:line' : 'Line'), el('span', {}, 'Time (UTC)'), el('span', {}, 'Level'), el('span', { class: 'num' }, 'Duration'), el('span', {}, 'Trace'),
+    ...columns.map((path) => el('span', { class: 'col' },
+      el('button', { type: 'button', title: `Top values of ${path}`, onclick: () => showValues(path) }, path),
+      el('button', { type: 'button', 'aria-label': `Remove column ${path}`, title: 'Remove this column', onclick: () => setColumns(columns.filter((c) => c !== path)) }, '✕'))),
+    el('span', {}, 'Message'));
+}
+function setColumns(next) {
+  columns = next;
+  showHead();
+  list.reset(result.count);
+}
+const typedField = () => $('field').value.trim();
+function addColumn() {
+  const path = typedField();
+  if (!path) return $('field').focus();
+  if (columns.includes(path)) $('status').textContent = `${path} is already a column`;
+  else if (columns.length >= MAX_COLUMNS) $('status').textContent = `No more than ${MAX_COLUMNS} extra columns fit`;
+  else { setColumns([...columns, path]); $('field').value = ''; }
+}
+$('addcolumn').addEventListener('click', addColumn);
+$('field').addEventListener('keydown', (e) => { if (e.key === 'Enter') addColumn(); });
+$('topvalues').addEventListener('click', () => { const path = typedField(); if (path) showValues(path); else $('field').focus(); });
+
+// ---- top values ----------------------------------------------------------
+
+let valuesRun = 0;
+function closeValues() {
+  if (!valuesRun) return;
+  valuesRun = 0;
+  ask('cancelValues');
+}
+async function showValues(path) {
+  const run = valuesRun = nextId; // any number that changes each time
+  const progress = el('p', { 'aria-live': 'polite' }, 'Counting…');
+  panel(`Top values of ${path}`, progress, el('div', { class: 'actions' }, el('button', { type: 'button', onclick: closePanel }, 'Stop')));
+  try {
+    const v = await ask('values', { path }, ({ done, total }) => { if (run === valuesRun) progress.textContent = `Counting: ${Math.floor((done / total) * 100)}%`; });
+    if (run !== valuesRun) return;
+    valuesRun = 0;
+    if (!v) return;
+    const name = fieldTerm(path), has = v.lines - v.missing - v.bad;
+    const filter = (term, not) => {
+      const q = $('q').value.trim();
+      $('q').value = `${q ? `${q} ` : ''}${not ? '-' : ''}${name}==${term}`;
+      closePanel();
+      setTab('lines');
+      applyFilters();
+    };
+    const says = [`${count(v.lines)} lines in this selection. ${count(has)} have this field, with ${count(v.distinct)}${v.uncounted ? ' or more' : ''} different values.`];
+    if (v.missing) says.push(`${count(v.missing)} lines do not have it.`);
+    if (v.bad) says.push(`${count(v.bad)} bad lines were skipped.`);
+    if (v.uncounted) says.push(`Only the first ${count(v.distinct)} different values were counted; ${count(v.uncounted)} lines had others.`);
+    if (v.top.length < v.distinct) says.push(`The ${count(v.top.length)} most common are shown.`);
+    if (!name && v.top.length) says.push('This field name cannot be typed in the search box, so the values cannot be clicked.');
+    const rows = v.top.map((t) => {
+      const bar = el('i');
+      bar.style.width = `${(t.count / v.top[0].count) * 100}%`;
+      const can = name && t.term;
+      return el('tr', {},
+        el('td', {}, t.value === '' ? el('em', {}, 'empty text') : t.value),
+        el('td', { class: 'num' }, count(t.count)),
+        el('td', { class: 'num' }, `${((t.count / v.lines) * 100).toFixed(t.count / v.lines < 0.1 ? 1 : 0)}%`),
+        el('td', { class: 'share' }, bar),
+        el('td', { class: 'num' }, ...(can ? [el('button', { type: 'button', 'aria-label': `Only lines where ${path} is ${t.value}`, onclick: () => filter(t.term, false) }, 'Only'), ' ', el('button', { type: 'button', 'aria-label': `Hide lines where ${path} is ${t.value}`, onclick: () => filter(t.term, true) }, 'Hide')] : [])));
+    });
+    panel(`Top values of ${path}`, el('p', {}, says.join(' ')),
+      ...(v.top.length ? [el('table', { class: 'values' }, el('thead', {}, el('tr', {}, el('th', {}, 'Value'), el('th', { class: 'num' }, 'Lines'), el('th', { class: 'num' }, 'Share'), el('th', {}, ''), el('th', {}, ''))), el('tbody', {}, ...rows))] : [el('p', { class: 'quiet' }, 'No line in this selection has this field. Names are case-sensitive; nested fields are written with dots, such as http.status.')]));
+  } catch (e) { if (run === valuesRun) { valuesRun = 0; closePanel(); fail(e); } }
+}
+
+// ---- link to this view ---------------------------------------------------
+
+$('copyview').addEventListener('click', async () => {
+  const b = $('copyview');
+  const link = location.href.split('#')[0] + encodeView({ query: $('q').value, filters, columns, mapping: info.mapping });
+  try { await navigator.clipboard.writeText(link); b.textContent = 'Link copied'; } catch { b.textContent = 'Copy was blocked'; }
+  setTimeout(() => { b.textContent = 'Copy link to this view'; }, 2000);
+});
+function readViewFromAddress() {
+  if (!location.hash.startsWith('#view=')) return;
+  let view;
+  try { view = decodeView(location.hash); } catch (e) { notice(`${e.message} The link was ignored.`); return; }
+  if (!info || $('app').hidden) {
+    pendingView = view;
+    $('viewnote').hidden = false;
+    return;
+  }
+  // A file is already open: show it this way.
+  if (sameMapping(view.mapping, info.mapping)) {
+    filters = view.filters;
+    $('q').value = view.query;
+    setColumns(view.columns);
+    applyFilters();
+  } else load(`Reading ${fileName} again`, (p) => ask('remap', { mapping: view.mapping }, p), view);
+}
+addEventListener('hashchange', readViewFromAddress);
 
 // ---- traces table --------------------------------------------------------
 
@@ -260,7 +383,8 @@ $('tab-traces').addEventListener('click', () => setTab('traces'));
 
 // ---- side panel ----------------------------------------------------------
 
-function closePanel() { if ($('panel').open) $('panel').close(); hideTip(); }
+function closePanel() { closeValues(); if ($('panel').open) $('panel').close(); hideTip(); }
+$('panel').addEventListener('close', closeValues); // the Escape key
 function panel(title, ...body) {
   $('paneltitle').textContent = title;
   $('panelbody').replaceChildren(...body);
@@ -275,10 +399,11 @@ async function showLine(n, back) {
     const l = await ask('line', { n });
     let text = l.text;
     if (!l.bad && !l.cut) text = JSON.stringify(JSON.parse(l.text), null, 2);
-    panel(`Line ${count(l.number)}`,
+    panel(`${l.files > 1 ? `${l.file}, line` : 'Line'} ${count(l.number)}${l.batch ? `, record ${count(l.batch.record)} of ${count(l.batch.of)}` : ''}`,
       el('div', { class: 'actions' },
         ...(back ? [el('button', { type: 'button', onclick: () => showTrace(back) }, 'Back to trace')] : l.trace ? [el('button', { type: 'button', class: 'primary', onclick: () => showTrace(l.trace) }, 'Show whole trace')] : []),
-        el('button', { type: 'button', onclick: async (e) => { const b = e.target; try { await navigator.clipboard.writeText(l.text); b.textContent = 'Copied'; } catch { b.textContent = 'Copy was blocked'; } } }, 'Copy raw line')),
+        el('button', { type: 'button', onclick: async (e) => { const b = e.target; try { await navigator.clipboard.writeText(l.text); b.textContent = 'Copied'; } catch { b.textContent = 'Copy was blocked'; } } }, l.batch ? 'Copy this record' : 'Copy raw line')),
+      ...(l.batch ? [el('p', { class: 'quiet' }, 'This line of the file holds an OTLP batch. One record of it is shown, unpacked into plain fields.')] : []),
       ...(l.why ? [el('p', {}, l.why)] : l.cut ? [el('p', {}, `This line is ${bytes(l.length)}. Only the first 1 MB is shown, unformatted.`)] : []),
       el('pre', {}, text));
   } catch (e) { closePanel(); fail(e); }
@@ -341,17 +466,18 @@ $('export').addEventListener('click', async () => {
 
 // ---- page controls -------------------------------------------------------
 
-$('file').addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) open(f); });
+$('file').addEventListener('change', (e) => { const f = [...e.target.files]; e.target.value = ''; open(f); });
 $('choose').addEventListener('click', () => $('file').click());
 $('sample').addEventListener('click', () => {
   const lines = [...syntheticLines({ seed: 7, requests: 2000 })];
-  open(new File([lines.join('\n') + '\n'], 'sample.jsonl'));
+  open([new File([lines.join('\n') + '\n'], 'sample.jsonl')]);
 });
+$('otlpsample').addEventListener('click', () => open([new File([[...syntheticOtlp()].join('\n') + '\n'], 'otlp-sample.jsonl')]));
 let over = 0;
 addEventListener('dragenter', (e) => { if (e.dataTransfer?.types.includes('Files')) { over++; $('drop').hidden = false; } });
 addEventListener('dragleave', () => { if (--over <= 0) { over = 0; $('drop').hidden = true; } });
 addEventListener('dragover', (e) => e.preventDefault());
-addEventListener('drop', (e) => { e.preventDefault(); over = 0; $('drop').hidden = true; if (e.dataTransfer.files[0]) open(e.dataTransfer.files[0]); });
+addEventListener('drop', (e) => { e.preventDefault(); over = 0; $('drop').hidden = true; open(e.dataTransfer.files); });
 
 const root = document.documentElement;
 try { const saved = localStorage.getItem('tracesift-theme'); if (saved === 'light' || saved === 'dark') root.dataset.theme = saved; } catch { /* storage blocked */ }
@@ -360,3 +486,5 @@ $('theme').addEventListener('click', () => {
   root.dataset.theme = dark ? 'light' : 'dark';
   try { localStorage.setItem('tracesift-theme', root.dataset.theme); } catch { /* storage blocked */ }
 });
+
+readViewFromAddress();

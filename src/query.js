@@ -1,9 +1,10 @@
 // The search box: words match the raw line, name=value tests a field.
 //   timeout service=checkout status>=500 -"health check" path~/api
+// = ignores case; == must match exactly.
 
 import { getter, toText } from './fields.js';
 
-const TOKEN = /(-?)(?:([A-Za-z_@$][^\s"=<>!~]*)(!=|>=|<=|=|>|<|~))?(?:"((?:[^"\\]|\\.)*)"|(\S+))/y;
+const TOKEN = /(-?)(?:([A-Za-z_@$][^\s"=<>!~]*)(!=|>=|<=|==|=|>|<|~))?(?:"((?:[^"\\]|\\.)*)"|(\S+))/y;
 
 export function parseQuery(input) {
   const terms = [];
@@ -34,6 +35,7 @@ function fieldTest({ path, op, value }) {
   const lower = value.toLowerCase();
   const same = (v) => v !== undefined && (toText(v).toLowerCase() === lower || (numeric && typeof v === 'number' && v === num) || (v === null && lower === 'null'));
   if (op === '=') return (o) => same(get(o));
+  if (op === '==') return (o) => { const v = get(o); return v !== undefined && (v === null ? value === 'null' : toText(v) === value); };
   if (op === '!=') return (o) => !same(get(o));
   if (op === '~') return (o) => toText(get(o)).toLowerCase().includes(lower);
   const compare = { '>': (a, b) => a > b, '>=': (a, b) => a >= b, '<': (a, b) => a < b, '<=': (a, b) => a <= b }[op];

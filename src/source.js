@@ -119,6 +119,66 @@ export class GzipSource {
   }
 }
 
+// Several files read as one, in the order given. Where a file does not end
+// with a line break, one is put between it and the next, so the last line of
+// one file and the first of the next never run together.
+export class ConcatSource {
+  constructor(sources) {
+    this.sources = sources;
+    this.starts = []; // where each file begins in the joined text
+    this.size = 0;
+    this.where = sources.some((s) => s.where === 'memory') ? 'memory' : 'disk';
+  }
+
+  async *chunks() {
+    const total = this.sources.reduce((n, s) => n + s.file.size, 0);
+    let at = 0, before = 0;
+    for (let k = 0; k < this.sources.length; k++) {
+      const src = this.sources[k];
+      this.starts[k] = at;
+      this.size = Math.max(this.size, at);
+      let lastByte = 10, first = true;
+      for await (const { bytes, done, total: ofFile } of src.chunks()) {
+        if (bytes.length) lastByte = bytes[bytes.length - 1];
+        at += bytes.length;
+        this.size = Math.max(this.size, at);
+        // A file's own progress may be counted in other units, so scale it.
+        yield { bytes, done: before + (ofFile ? (done / ofFile) * src.file.size : 0), total, newFile: first && k > 0 };
+        first = false;
+      }
+      if (first && k > 0) yield { bytes: new Uint8Array(0), done: before, total, newFile: true };
+      before += src.file.size;
+      if (lastByte !== 10 && k < this.sources.length - 1) {
+        at += 1;
+        this.size = at;
+        yield { bytes: Uint8Array.of(10), done: before, total, newFile: false };
+      }
+    }
+  }
+
+  async read(from, to) {
+    to = Math.min(to, this.size);
+    const out = new Uint8Array(Math.max(0, to - from)).fill(10); // gaps are the added line breaks
+    for (let k = 0; k < this.starts.length; k++) {
+      const start = this.starts[k], end = start + this.sources[k].size;
+      const a = Math.max(from, start), b = Math.min(to, end);
+      if (a < b) out.set(await this.sources[k].read(a - start, b - start), a - from);
+    }
+    return out;
+  }
+
+  close() {
+    for (const s of this.sources) s.close();
+  }
+}
+
+// Files are read in the order of their names, with numbers compared as
+// numbers: app.log.2 comes before app.log.10.
+const byName = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
+export function inNameOrder(files) {
+  return [...files].sort((a, b) => byName.compare(a.name, b.name) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+}
+
 // Clears files left by a tab that was closed. A file still open in another
 // tab is locked, so removing it fails and it is left alone.
 export async function removeOldSpools() {

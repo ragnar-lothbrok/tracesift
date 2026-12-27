@@ -2,7 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { tables, readBlock } from '../tools/docs-tables.mjs';
-import { BYTES_PER_LINE } from '../src/store.js';
+import { BYTES_PER_LINE, BYTES_PER_RECORD } from '../src/store.js';
+import { MAX_DISTINCT } from '../src/values.js';
+import { MAX_COLUMNS } from '../src/view.js';
+import { MAX_CELL } from '../src/rows.js';
 import { DEFAULT_MAX_LINE } from '../src/lines.js';
 import { compileQuery } from '../src/query.js';
 
@@ -19,6 +22,25 @@ test('numbers quoted in the docs match the code', () => {
   const html = read('how-it-works.html');
   assert.ok(html.includes(`${BYTES_PER_LINE} bytes`));
   assert.ok(html.includes(`${DEFAULT_MAX_LINE / 2 ** 20} MB`));
+});
+
+test('limits of the newer features are quoted correctly', () => {
+  const how = read('how-it-works.html'), search = read('search.html'), readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  assert.ok(how.includes(`${BYTES_PER_RECORD} bytes`) && readme.includes(`${BYTES_PER_RECORD} bytes`));
+  const distinct = MAX_DISTINCT.toLocaleString('en');
+  for (const [name, text] of [['how-it-works', how], ['search', search], ['README', readme]]) {
+    assert.ok(text.includes(`${distinct} different values`), `${name}: distinct value limit`);
+    assert.match(text, new RegExp(`[Uu]p to ${MAX_COLUMNS} extra columns`), `${name}: column limit`);
+  }
+  assert.ok(search.includes(`at ${MAX_CELL} characters`));
+  assert.ok(readme.includes('## Decisions made for the owner to confirm'));
+  assert.ok(readme.includes('`==`') && search.includes('<code>==</code>'));
+});
+
+test('the page has the controls the docs name', () => {
+  const page = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  for (const label of ['Add column', 'Top values', 'Copy link to this view', 'Try the OTLP sample']) assert.ok(page.includes(`>${label}<`), label);
+  assert.match(page, /<input type="file"[^>]*\bmultiple\b/);
 });
 
 test('every search example in the docs does what the page says', () => {

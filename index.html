@@ -15,15 +15,16 @@
   <h1>tracesift</h1>
   <span id="fileinfo"></span>
   <span class="grow"></span>
-  <label class="button" id="openlabel">Open file<input type="file" id="file" class="sr"></label>
+  <label class="button" id="openlabel">Open files<input type="file" id="file" class="sr" multiple></label>
   <button id="theme" type="button" aria-label="Switch between light and dark">Theme</button>
 </header>
 
 <main id="welcome">
   <h2>Explore a large JSON log file without uploading it</h2>
-  <p>Drop a <code>.jsonl</code> or <code>.ndjson</code> file anywhere on this page, or a gzipped one. It is read on your computer and never sent anywhere.</p>
-  <p class="actions"><button class="primary" id="choose" type="button">Choose a file</button> <button id="sample" type="button">Try the sample</button></p>
-  <p class="quiet">The sample is made-up data from an imaginary shop. <a href="https://github.com/ragnar-lothbrok/tracesift">Source code and docs</a></p>
+  <p>Drop a <code>.jsonl</code> or <code>.ndjson</code> file anywhere on this page, or a gzipped one, or several at once. They are read on your computer and never sent anywhere.</p>
+  <p id="viewnote" class="quiet" hidden>This link carries a saved view. Open the same file to see it.</p>
+  <p class="actions"><button class="primary" id="choose" type="button">Choose files</button> <button id="sample" type="button">Try the sample</button> <button id="otlpsample" type="button">Try the OTLP sample</button></p>
+  <p class="quiet">The samples are made-up data from an imaginary shop. <a href="https://github.com/ragnar-lothbrok/tracesift">Source code and docs</a></p>
 </main>
 
 <section id="loading" hidden aria-live="polite">
@@ -68,10 +69,17 @@
     <span id="status" aria-live="polite"></span>
     <button id="stop" type="button" hidden>Stop</button>
     <span class="grow"></span>
+    <span id="fieldtools">
+      <input id="field" list="fieldlist" autocomplete="off" spellcheck="false" aria-label="Field name" placeholder="field, such as status">
+      <datalist id="fieldlist"></datalist>
+      <button id="addcolumn" type="button">Add column</button>
+      <button id="topvalues" type="button">Top values</button>
+    </span>
+    <button id="copyview" type="button">Copy link to this view</button>
     <button id="export" type="button">Export lines</button>
   </div>
   <section id="lines" role="tabpanel" aria-labelledby="tab-lines">
-    <div class="row head"><span>Line</span><span>Time (UTC)</span><span>Level</span><span class="num">Duration</span><span>Trace</span><span>Message</span></div>
+    <div class="row head" id="head"></div>
     <div id="scroller" tabindex="0" role="listbox" aria-label="Log lines"><div id="spacer"><div id="window"></div></div></div>
   </section>
   <section id="traces" role="tabpanel" aria-labelledby="tab-traces" hidden></section>
@@ -81,6 +89,6 @@
   <div class="panelhead"><h2 id="paneltitle"></h2><span class="grow"></span><button id="closepanel" type="button">Close</button></div>
   <div id="panelbody"></div>
 </dialog>
-<div id="drop" hidden>Drop the file to open it</div>
+<div id="drop" hidden>Drop the files to open them</div>
 </body>
 </html>

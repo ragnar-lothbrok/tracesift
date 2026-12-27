@@ -45,3 +45,37 @@ export function* syntheticLines({ seed = 1, start = Date.UTC(2026, 0, 15, 9, 0, 
     if (badEvery && i % badEvery === badEvery - 1) yield bad++ % 2 ? 'panic: worker restarted, stack trace follows' : `{"time":"${new Date(t).toISOString()}","level":"info","msg":"cut off mid-wri`;
   }
 }
+
+// Yields made-up OTLP lines: each holds one batch of spans from one service,
+// the way an OpenTelemetry file exporter writes them.
+export function* syntheticOtlp({ seed = 3, start = Date.UTC(2026, 0, 15, 9, 0, 0), traces = 300 } = {}) {
+  const r = random(seed);
+  const hex = (n) => { let s = ''; while (s.length < n) s += Math.floor(r() * 16 ** 8).toString(16).padStart(8, '0'); return s.slice(0, n); };
+  const nano = (ms) => `${Math.round(ms * 1000)}000`;
+  const attrs = (o) => Object.entries(o).map(([key, v]) => ({ key, value: typeof v === 'string' ? { stringValue: v } : { intValue: String(v) } }));
+  const waiting = new Map(); // service -> spans not yet written
+  const flush = (service) => {
+    const spans = waiting.get(service);
+    waiting.delete(service);
+    return JSON.stringify({ resourceSpans: [{ resource: { attributes: attrs({ 'service.name': service, 'service.version': '1.4.2' }) }, scopeSpans: [{ scope: { name: 'shop.tracing' }, spans }] }] });
+  };
+  let now = start;
+  for (let i = 0; i < traces; i++) {
+    now += r() * 4000;
+    const traceId = hex(32), rootId = hex(16), route = ROUTES[Math.floor(r() * ROUTES.length)];
+    const add = (service, span) => {
+      if (!waiting.has(service)) waiting.set(service, []);
+      waiting.get(service).push(span);
+    };
+    let at = now + 2, failed = false;
+    for (const [service, name] of CALLS.filter(() => r() < 0.5)) {
+      const took = 3 + r() * r() * 400, bad = r() < 0.04;
+      failed ||= bad;
+      add(service, { traceId, spanId: hex(16), parentSpanId: rootId, name, kind: 3, startTimeUnixNano: nano(at), endTimeUnixNano: nano(at + took), attributes: attrs({ 'peer.city': CITIES[Math.floor(r() * CITIES.length)] }), status: bad ? { code: 2, message: 'upstream timed out' } : {} });
+      at += took + 1;
+    }
+    add('gateway', { traceId, spanId: rootId, name: route, kind: 2, startTimeUnixNano: nano(now), endTimeUnixNano: nano(at + 2), attributes: attrs({ 'http.route': route.split(' ')[1], 'http.status_code': failed ? 502 : 200 }), status: failed ? { code: 2 } : {} });
+    for (const [service, spans] of [...waiting]) if (spans.length >= 8) yield flush(service);
+  }
+  for (const service of [...waiting.keys()]) yield flush(service);
+}

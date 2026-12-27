@@ -33,6 +33,9 @@
 <tr data-matches="no"><td><code>status&lt;500</code></td><td>no</td><td>502 is not below 500.</td></tr>
 <tr data-matches="yes"><td><code>service=PAYMENT</code></td><td>yes</td><td>Text is compared without regard to case.</td></tr>
 <tr data-matches="yes"><td><code>service!=cart</code></td><td>yes</td><td>The field is not "cart". Also true when a line has no such field.</td></tr>
+<tr data-matches="yes"><td><code>service==payment</code></td><td>yes</td><td>The field is exactly this text.</td></tr>
+<tr data-matches="no"><td><code>service==Payment</code></td><td>no</td><td>With two equals signs, capitals matter.</td></tr>
+<tr data-matches="yes"><td><code>status==&quot;502&quot;</code></td><td>yes</td><td>The form the top values panel writes. A number is compared as its text.</td></tr>
 <tr data-matches="yes"><td><code>path~checkout</code></td><td>yes</td><td>The field contains the text.</td></tr>
 <tr data-matches="yes"><td><code>user.id=42</code></td><td>yes</td><td>A field inside an object, or a key with a dot in its name.</td></tr>
 <tr data-matches="yes"><td><code>durationMs&gt;1000 service=payment</code></td><td>yes</td><td>Both terms hold. Terms are always combined with "and".</td></tr>
@@ -52,11 +55,12 @@
 <thead><tr><th>Operator</th><th>Meaning</th></tr></thead>
 <tbody>
 <tr><th><code>=</code></th><td>Equals. Text in any case; numbers by value, so <code>status=502</code> matches both 502 and "502".</td></tr>
+<tr><th><code>==</code></th><td>Is exactly this text, capitals included. A number or true/false is compared as written, and <code>==null</code> finds a null.</td></tr>
 <tr><th><code>!=</code></th><td>Does not equal, or the field is missing.</td></tr>
 <tr><th><code>~</code></th><td>Contains the text, in any case.</td></tr>
 <tr><th><code>&gt;</code> <code>&gt;=</code> <code>&lt;</code> <code>&lt;=</code></th><td>Compared as numbers when the value you typed is a number, otherwise as text. Missing fields never match.</td></tr>
 </tbody></table></div>
-<p>A name with dots, such as <code>user.id</code>, is tried first as a single key and then as a path into nested objects. Field tests never match a bad line, because a bad line has no fields. Words do.</p>
+<p>A name with dots, such as <code>user.id</code>, is tried first as a single key and then as a path into nested objects. With more dots, every way of reading them is tried, so <code>attributes.http.status_code</code> finds the key <code>http.status_code</code> inside <code>attributes</code>. Field tests never match a bad line, because a bad line has no fields. Words do.</p>
 <h3>Not</h3>
 <p>A minus in front of a word, a phrase or a field test keeps the lines where it does not hold.</p>
 
@@ -67,8 +71,15 @@
 <li><b>Latency chart</b>: click a bar, or drag, to keep that range of durations.</li>
 <li><b>Bad lines button</b>: show only the lines that could not be read.</li>
 <li><b>Filter to this trace</b>, in the trace view: keep only the lines of one trace.</li>
+<li><b>Top values</b>: type a field name in the box under the charts and press Top values, or click the name of a column you added. The panel counts that field's values in the lines the filters left and shows the 50 most common. <b>Only</b> keeps the lines with that value and <b>Hide</b> removes them, by adding a test with <code>==</code> to the search box. Counting stops at 50,000 different values, and the panel says so.</li>
 </ul>
 <p>All of these combine with the search box. Active chart and trace filters appear as chips under the box; click a chip to remove it. The charts, the percentiles and the Traces tab always describe the lines that are left.</p>
+
+<h2>Columns</h2>
+<p>Type a field name in the box under the charts and press <b>Add column</b> to show that field in the table. Nested fields are written with dots. Up to 8 extra columns fit. A line without the field shows an empty cell, and values are cut at 400 characters. The ✕ beside a column's name removes it.</p>
+
+<h2>Link to a view</h2>
+<p><b>Copy link to this view</b> copies a link holding the search box, the level, time, duration and trace filters, the extra columns and the field choices. Nothing from the file is in it, apart from whatever you typed in the search. Whoever opens the link is asked to open the file, and then sees the same view; if the link names other fields than the page guessed, the file is read once more with them. The view sits after the <code>#</code> of the address, a part browsers never send to a server. The link is made only when you press the button: the address bar is not changed as you type. A link that is cut off or altered is ignored with a message.</p>
 
 <h2>Speed</h2>
 <p>Level, time, duration and trace filters are answered from the index and are close to instant. A word or field test has to read the file again, which took 3 to 4 seconds for a 1 GB file on the test machine. For files over 50 MB the search starts when you press Enter, and a Stop button appears while it runs.</p>
