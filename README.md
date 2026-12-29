@@ -31,6 +31,229 @@ The file is read on your own computer. Nothing is uploaded, and there is no serv
 - Export of the filtered lines.
 - Light and dark themes, and a layout that works on a phone.
 
+## Architecture and design
+
+tracesift is a static web page. It has no server of its own and no database. Everything in the diagram below, apart from the first download of the page, happens inside the browser on your computer.
+
+### Architecture diagram
+
+```mermaid
+flowchart LR
+  subgraph outside["Outside the browser"]
+    host["Static host: GitHub Pages or tools/serve.mjs"]
+    disk["Log files on your disk"]
+  end
+  subgraph browser["Your browser: nothing leaves it"]
+    page["Page: index.html and src/main.js"]
+    charts["Charts, table and panels"]
+    worker["Background worker: src/worker.js"]
+    index["Index in memory: src/store.js"]
+    opfs["Private browser storage (OPFS): temporary copy of gzipped text"]
+    theme["localStorage: theme choice only"]
+    link["View link: text after the # of the address"]
+  end
+  host -- "page files, once" --> page
+  disk -- "bytes, read on request" --> worker
+  page -- "open, query, rows, values, export" --> worker
+  worker -- "progress and results" --> page
+  worker -- "builds and filters" --> index
+  worker -- "writes and reads back" --> opfs
+  page --> charts
+  page -- "reads and writes" --> theme
+  page -- "writes on request, reads on load" --> link
+  worker -- "exported lines" --> page
+  page -- "saved file" --> disk
+```
+
+There is no arrow from the browser back to a host: the page's content security policy is `default-src 'none'`, which forbids every connection, and a test fails if code that could send data is added.
+
+| Part | What it does | Code |
+| --- | --- | --- |
+| Page | Controls, filters, the view link, and messages to and from the worker | `index.html`, `style.css`, `src/main.js` |
+| Charts, table and panels | Error chart, latency histogram, the scrolling table, line and trace panels | `src/charts.js`, `src/virtual.js`, `src/format.js` |
+| Background worker | Reads files, builds the index, runs searches, counts values, builds traces, exports | `src/worker.js` |
+| File reading | Plain files in 4 MB pieces, gzip through a temporary copy, several files as one text, line splitting | `src/source.js`, `src/lines.js` |
+| Index | A few numbers per row, no text | `src/store.js` |
+| Field handling | Guesses fields and reads times, levels and durations | `src/fields.js` |
+| OTLP unpacking | Turns a batch line into one record per span or log record | `src/otlp.js`, `src/rows.js` |
+| Search and statistics | The search language, index filters, percentiles, chart buckets, top values | `src/query.js`, `src/stats.js`, `src/values.js` |
+| Traces | Builds spans for the waterfall | `src/trace.js` |
+| View links | Writes and checks the text after the `#` | `src/view.js` |
+| Made-up data | The two samples, test inputs and benchmark files | `src/synthetic.js` |
+| Static host | Serves the files and nothing else; locally a small Node server | GitHub Pages, `tools/serve.mjs` |
+| Build and release | Tests on Node 20, 22 and 24, then copies the page and docs to GitHub Pages | `.github/workflows/ci.yml` |
+| Command line tools | Log generator, benchmark that drives Chrome, docs table writer | `tools/` |
+
+### Main flows
+
+Opening a file:
+
+```mermaid
+sequenceDiagram
+  actor User
+  participant Page as Page (main.js)
+  participant Worker as Worker (worker.js)
+  participant File as File on disk
+  participant Index as Index (store.js)
+  User->>Page: Choose or drop files
+  Page->>Worker: open (the file handles)
+  loop each 4 MB piece
+    Worker->>File: read bytes
+    File-->>Worker: bytes
+    Worker->>Worker: split into lines, parse each once
+    Worker->>Index: add position, length, time, duration, level, trace
+    Worker-->>Page: progress
+  end
+  Note over Worker: Fields are guessed from the first 500 valid lines
+  Worker-->>Page: counts, field choices, level totals
+  Page->>Worker: query (no search text yet)
+  Worker->>Index: filter and compute percentiles and chart buckets
+  Worker-->>Page: count, latency, errors over time
+  Page->>Worker: rows 0 to 100
+  Worker->>File: read those lines again by position
+  Worker-->>Page: rows to draw
+  Page-->>User: charts and table
+```
+
+Searching and exporting:
+
+```mermaid
+sequenceDiagram
+  actor User
+  participant Page as Page (main.js)
+  participant Worker as Worker (worker.js)
+  participant Index as Index (store.js)
+  participant File as File on disk
+  User->>Page: Type a search and hide a level
+  Page->>Worker: query (text and filters)
+  Worker->>Index: keep rows that pass level, time, duration and trace filters
+  Worker->>File: read the remaining lines again
+  Worker->>Worker: test each line against the search
+  Worker-->>Page: progress, then count and chart data
+  Page-->>User: charts and table for the selection
+  User->>Page: Export lines
+  Page->>Worker: export
+  Worker->>File: read the selected lines again
+  Worker-->>Page: one blob of lines
+  Page-->>User: saved as a .jsonl file
+```
+
+### Data model
+
+There is no database. The structures below live in the worker's memory while a file is open and are gone when the tab closes.
+
+```mermaid
+classDiagram
+  class Store {
+    mapping
+    count
+    bad
+    blank
+    noTime
+    files
+    traceNames
+    add(offset, length, bytes)
+    lineNumber(row)
+    fileOf(row)
+    batchOf(row)
+  }
+  class Row {
+    offset float64
+    length uint32
+    time float64
+    duration float64
+    trace uint32
+    level uint8
+    flag uint8
+    part uint32
+  }
+  class Mapping {
+    roles time, level, message, trace, span, parent, duration, end, service
+    unit
+    timeIs
+  }
+  class Selection {
+    rows Uint32Array
+  }
+  class Filters {
+    levels
+    badOnly
+    time
+    duration
+    trace
+  }
+  class View {
+    query
+    filters
+    columns
+    mapping
+  }
+  class Trace {
+    events
+    spans
+    start and end
+  }
+  class Span {
+    id
+    parent
+    name
+    service
+    start and end
+    measured
+    level
+    lines
+    missingParent
+  }
+  Store "1" *-- "many" Row : one per line or record
+  Store "1" --> "1" Mapping : indexed with
+  Row "many" --> "0..1" Trace : trace number
+  Selection "1" --> "many" Row : row numbers
+  Filters ..> Selection : produces
+  View "1" --> "1" Filters
+  View "1" --> "1" Mapping
+  Trace "1" *-- "many" Span
+  Span "0..1" --> "many" Span : children
+```
+
+- **Store and Row.** The index is a set of typed arrays, one entry per row: 34 bytes, or 38 in a file with OTLP batches, where `part` says which record of its line a row is. A row is a line of the file, or one span or log record of an OTLP batch line. The text of a line is never kept; it is read from the file again by `offset` and `length`.
+- **Mapping.** Which JSON field plays which role, the unit of the duration, and whether the time is when work started or finished.
+- **Selection.** The row numbers left by the filters and the search, or nothing when every row is selected.
+- **Trace and Span.** Built on request from the lines of one trace id, for the waterfall. Not stored.
+- **View.** The search, filters, extra columns and field choices, as written into a view link.
+
+Where state is kept:
+
+| State | Where | How long |
+| --- | --- | --- |
+| Index, selection, field choices | Worker memory | Until another file is opened or the tab closes |
+| Search text, filters, extra columns | Page memory | The same |
+| Decompressed text of a gzipped file | The browser's private storage for this site (OPFS), or memory up to 512 MB where that is not available | Deleted when another file is opened, or the next time a gzip file is opened |
+| Light or dark theme | `localStorage`, key `tracesift-theme` | Until cleared |
+| A view | The address, after `#view=`, only when you copy or open a view link | As long as the link exists |
+
+Formats read and written:
+
+| Format | Direction | Notes |
+| --- | --- | --- |
+| JSON Lines (`.jsonl`, `.ndjson`), UTF-8 | read | One JSON object per line; either line ending |
+| Gzip of the same | read | Recognised by content, not by name |
+| OTLP JSON span and log batches | read | One batch per line, unpacked into rows |
+| JSON Lines | written | Export of the selected lines; a record from a batch is written as its own line |
+| View link | read and written | JSON with version, search, filters, columns and field choices, percent-encoded after `#view=` |
+
+### Design decisions
+
+- **No server.** Logs often may not leave the machine, so the page reads them locally and its content security policy blocks every connection.
+- **A background worker does the reading.** The page stays responsive, and Cancel works while loading, searching, counting and exporting.
+- **An index of numbers, not text.** 34 bytes a row lets a 1 GB file fit in memory; the cost is that showing or searching text means reading the file again.
+- **Lines are split by byte.** In UTF-8 the line feed byte never sits inside a longer character, so pieces can be cut anywhere without damaging text.
+- **Exact percentiles.** Every duration is in the index, so sorting the selection is affordable and no estimate is needed.
+- **Gzip goes through a temporary copy.** A gzip file cannot be read from the middle, and lines must be read again later, so the decompressed text is kept in the browser's private storage while the file is open.
+- **Bad lines are kept and counted.** A log viewer that drops lines quietly hides the very problem someone may be looking for.
+- **OTLP batches are unpacked while indexing.** One row per span or record lets search, charts and the waterfall treat them like ordinary log lines.
+- **Views travel after the `#`.** That part of an address is not sent to a server, and the link is made only on request, so searches do not pile up in browser history.
+- **No dependencies and no build.** The browser loads the source files as they are, which keeps the project easy to read, audit and run.
+
 ## Requirements
 
 To use it: a current Chromium-based browser such as Chrome or Edge. Firefox and Safari have the features it relies on, but it has not been tried in them.
@@ -146,6 +369,8 @@ A line that holds a `resourceSpans` or `resourceLogs` batch, as the OpenTelemetr
 Lines that are not valid JSON, or are not an object, are counted and never dropped quietly. The "bad lines" button lists them with their line numbers, and clicking one shows the reason. Blank lines are skipped, and the number skipped is shown. Lines whose time could not be read stay in the table and are counted above the error chart.
 
 ## How it works
+
+The diagrams are under [Architecture and design](#architecture-and-design). This part gives the detail.
 
 A Web Worker reads the file in 4 MB pieces and splits them into lines by byte, so a character cut in half between two pieces is not damaged. For each line it keeps 34 bytes: position, length, time, duration, level, trace number and a flag (38 bytes in a file with OTLP batches, where a row also records which record of its line it is). It also keeps one copy of each distinct trace id. The text is not kept. When a line has to be shown, searched or exported, it is read from the file again.
 
