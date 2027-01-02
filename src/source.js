@@ -11,12 +11,26 @@ export async function isGzip(file) {
 
 // A plain file. The browser reads slices of it from disk on demand.
 export class FileSource {
-  constructor(file) {
+  // With a handle, a file that has grown since it was opened can still be read.
+  constructor(file, handle = null) {
     this.file = file;
+    this.handle = handle;
     this.size = file.size;
   }
   async read(from, to) {
-    return new Uint8Array(await this.file.slice(from, to).arrayBuffer());
+    const end = Math.min(to, this.size);
+    try { return new Uint8Array(await this.file.slice(from, end).arrayBuffer()); } catch (e) {
+      if (!this.handle) throw e;
+      this.file = await this.handle.getFile();
+      return new Uint8Array(await this.file.slice(from, end).arrayBuffer());
+    }
+  }
+  // Looks at the file again. Returns how much longer it is, negative if it
+  // became shorter, which means that it was replaced.
+  async refresh() {
+    const file = await this.handle.getFile(), more = file.size - this.size;
+    if (more > 0) { this.file = file; this.size = file.size; }
+    return more;
   }
   async *chunks() {
     // Ask for the next piece while the current one is being parsed.
@@ -29,6 +43,57 @@ export class FileSource {
     }
   }
   close() {}
+}
+
+// Yields the places after the first byte where another gzip part could begin.
+// The pattern is a gzip header: 1f 8b 08, no reserved flags, and plausible
+// values for the two bytes that say how and where it was made. It can also
+// turn up by chance inside compressed data.
+export async function* gzipStarts(file, chunk = CHUNK) {
+  const HEADER = 10;
+  for (let at = 1; at + HEADER <= file.size; at += chunk) {
+    const b = new Uint8Array(await file.slice(at, at + chunk + HEADER - 1).arrayBuffer());
+    for (let i = b.indexOf(0x1f); i >= 0 && i < chunk && i + HEADER <= b.length; i = b.indexOf(0x1f, i + 1)) {
+      if (b[i + 1] === 0x8b && b[i + 2] === 8 && b[i + 3] < 0x20 && (b[i + 8] === 0 || b[i + 8] === 2 || b[i + 8] === 4) && (b[i + 9] < 20 || b[i + 9] === 255)) yield at + i;
+    }
+    await pause();
+  }
+}
+
+// Decompresses a gzip file, including one made of several parts joined
+// together, which the browser's decompressor refuses. Each part is given to a
+// decompressor of its own. If a place that looked like a new part was not one,
+// the decompressor reports the part as cut short, because gzip ends with a
+// checksum; the part is then read again up to the next such place, leaving out
+// what was already passed on.
+export async function* gunzip(file, chunk) {
+  const starts = gzipStarts(file, chunk);
+  let from = 0, to = 0, passed = 0;
+  while (from < file.size) {
+    const next = await starts.next();
+    to = next.done ? file.size : next.value;
+    let read = 0, skip = passed;
+    const counted = file.slice(from, to).stream().pipeThrough(new TransformStream({ transform: (c, ctl) => { read += c.length; ctl.enqueue(c); } }));
+    const reader = counted.pipeThrough(new DecompressionStream('gzip')).getReader();
+    try {
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        const bytes = value.subarray(Math.min(skip, value.length));
+        skip -= value.length - bytes.length;
+        if (bytes.length === 0) continue;
+        passed += bytes.length;
+        yield { bytes, done: from + read };
+      }
+      from = to;
+      passed = 0;
+    } catch (e) {
+      if (e instanceof DOMException) throw e; // the file itself could not be read
+      if (to === file.size) throw new Error('The gzip data is damaged or cut short, so some of it could not be read. The lines before that point are shown.');
+    } finally {
+      reader.cancel().catch(() => {});
+    }
+  }
 }
 
 // Gzip can only be read from the start, so the first pass writes the
@@ -90,23 +155,11 @@ export class GzipSource {
       return;
     }
     await this.#openSpool();
-    // Progress is measured on compressed bytes; the final size is not known.
-    let done = 0;
-    const counted = this.file.stream().pipeThrough(new TransformStream({ transform: (c, ctl) => { done += c.length; ctl.enqueue(c); } }));
-    const reader = counted.pipeThrough(new DecompressionStream('gzip')).getReader();
     this.ready = true; // whatever happens next, what was stored can be read again
-    try {
-      for (;;) {
-        const { value, done: end } = await reader.read();
-        if (end) return;
-        this.#store(value);
-        yield { bytes: value, done, total: this.file.size };
-      }
-    } catch (e) {
-      if (e instanceof TypeError) throw new Error('The gzip data is damaged, cut short, or made of several gzip parts joined together, so some of it could not be read. Decompress it another way and open the result.');
-      throw e;
-    } finally {
-      reader.cancel().catch(() => {});
+    // Progress is measured on compressed bytes; the final size is not known.
+    for await (const { bytes, done } of gunzip(this.file)) {
+      this.#store(bytes);
+      yield { bytes, done, total: this.file.size };
     }
   }
 
@@ -209,6 +262,18 @@ export async function pause() {
 }
 
 const GAP = 64 * 1024, BLOCK = 8 * 1024 * 1024;
+
+// Like readLines, for rows in any order: reads them in the order of the file, a
+// batch at a time, and hands them over in the order asked for.
+export async function readInOrder(source, store, order, fn, { from = 0, to = order.length, batch = 4096, stop = () => false, progress } = {}) {
+  for (let k = from; k < to; k += batch) {
+    const part = order.subarray(k, Math.min(to, k + batch)), held = new Map();
+    if (!(await readLines(source, store, part.slice().sort(), (i, bytes) => { held.set(i, bytes.slice()); }, { stop }))) return false;
+    for (const i of part) fn(i, held.get(i));
+    progress?.(k + part.length - from, to - from);
+  }
+  return true;
+}
 
 // Reads the given lines (ascending line numbers; null for all) and calls
 // fn(line, bytes). Lines that sit close together share one read. The bytes are

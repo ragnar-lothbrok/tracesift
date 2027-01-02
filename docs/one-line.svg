@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1340 430" width="1340" height="430" role="img" font-family="Helvetica, Arial, sans-serif" fill="#1f2937">
+<title>What happens to one line of a file. First pass: bytes are read, split into lines, parsed once, and a few numbers are kept in the index while the text is dropped. Later: filters use the index, and the text is read again only for search, rows on screen and export.</title>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#374151"/></marker></defs>
+<rect width="1340" height="430" fill="#ffffff"/>
+<text x="20" y="32" font-size="20" font-weight="bold">tracesift: one line of a file</text>
+<rect x="20" y="50" width="1300" height="160" rx="10" fill="none" stroke="#9ca3af" stroke-dasharray="6 4"/>
+<text x="34" y="73" font-size="15" font-weight="bold" fill="#4b5563">Once, when the file is opened</text>
+<rect x="20" y="240" width="1300" height="165" rx="10" fill="none" stroke="#9ca3af" stroke-dasharray="6 4"/>
+<text x="34" y="263" font-size="15" font-weight="bold" fill="#4b5563">Every time you filter, search, scroll or export</text>
+<polyline points="265,137 305,137" fill="none" stroke="#374151" stroke-width="1.6" marker-end="url(#a)"/>
+<polyline points="525,137 565,137" fill="none" stroke="#374151" stroke-width="1.6" marker-end="url(#a)"/>
+<polyline points="785,137 825,137" fill="none" stroke="#374151" stroke-width="1.6" marker-end="url(#a)"/>
+<polyline points="1045,137 1085,137" fill="none" stroke="#374151" stroke-width="1.6" marker-end="url(#a)"/>
+<polyline points="1190,180 1190,290" fill="none" stroke="#374151" stroke-width="1.6" marker-end="url(#a)"/>
+<polyline points="1085,332 1045,332" fill="none" stroke="#374151" stroke-width="1.6" marker-end="url(#a)"/>
+<polyline points="825,332 785,332" fill="none" stroke="#374151" stroke-width="1.6" marker-end="url(#a)"/>
+<polyline points="565,332 525,332" fill="none" stroke="#374151" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="45" y="95" width="220" height="85" rx="8" fill="#ffffff" stroke="#748287" stroke-width="1.5"/>
+<text x="155" y="124.5" font-size="16" font-weight="bold" text-anchor="middle">Bytes</text>
+<text x="155" y="142.5" font-size="14" text-anchor="middle">4 MB at a time;</text>
+<text x="155" y="160.5" font-size="14" text-anchor="middle">gzip is unpacked first</text>
+<rect x="305" y="95" width="220" height="85" rx="8" fill="#e3e9e8" stroke="#43545c" stroke-width="1.5"/>
+<text x="415" y="124.5" font-size="16" font-weight="bold" text-anchor="middle">Split into records</text>
+<text x="415" y="142.5" font-size="14" text-anchor="middle">by byte, so no letter</text>
+<text x="415" y="160.5" font-size="14" text-anchor="middle">is cut in half</text>
+<rect x="565" y="95" width="220" height="85" rx="8" fill="#e3e9e8" stroke="#43545c" stroke-width="1.5"/>
+<text x="675" y="124.5" font-size="16" font-weight="bold" text-anchor="middle">Parse once</text>
+<text x="675" y="142.5" font-size="14" text-anchor="middle">an OTLP batch gives</text>
+<text x="675" y="160.5" font-size="14" text-anchor="middle">one row per record</text>
+<rect x="825" y="95" width="220" height="85" rx="8" fill="#e3e9e8" stroke="#43545c" stroke-width="1.5"/>
+<text x="935" y="124.5" font-size="16" font-weight="bold" text-anchor="middle">Take out values</text>
+<text x="935" y="142.5" font-size="14" text-anchor="middle">time, level, duration,</text>
+<text x="935" y="160.5" font-size="14" text-anchor="middle">trace id</text>
+<rect x="1085" y="95" width="210" height="85" rx="8" fill="#f8e9c0" stroke="#a87400" stroke-width="1.5"/>
+<text x="1190" y="124.5" font-size="16" font-weight="bold" text-anchor="middle">Index entry</text>
+<text x="1190" y="142.5" font-size="14" text-anchor="middle">numbers stay,</text>
+<text x="1190" y="160.5" font-size="14" text-anchor="middle">the text is dropped</text>
+<rect x="1085" y="290" width="210" height="85" rx="8" fill="#f8e9c0" stroke="#a87400" stroke-width="1.5"/>
+<text x="1190" y="319.5" font-size="16" font-weight="bold" text-anchor="middle">Filter by index</text>
+<text x="1190" y="337.5" font-size="14" text-anchor="middle">levels, time, duration,</text>
+<text x="1190" y="355.5" font-size="14" text-anchor="middle">trace: no file reading</text>
+<rect x="825" y="290" width="220" height="85" rx="8" fill="#e3e9e8" stroke="#43545c" stroke-width="1.5"/>
+<text x="935" y="319.5" font-size="16" font-weight="bold" text-anchor="middle">Read text again</text>
+<text x="935" y="337.5" font-size="14" text-anchor="middle">by position, only for</text>
+<text x="935" y="355.5" font-size="14" text-anchor="middle">the rows that are left</text>
+<rect x="565" y="290" width="220" height="85" rx="8" fill="#e3e9e8" stroke="#43545c" stroke-width="1.5"/>
+<text x="675" y="319.5" font-size="16" font-weight="bold" text-anchor="middle">Search text</text>
+<text x="675" y="337.5" font-size="14" text-anchor="middle">words and field tests,</text>
+<text x="675" y="355.5" font-size="14" text-anchor="middle">if you typed any</text>
+<rect x="45" y="290" width="480" height="85" rx="8" fill="#dbe9ec" stroke="#2b7187" stroke-width="1.5"/>
+<text x="285" y="319.5" font-size="16" font-weight="bold" text-anchor="middle">Result</text>
+<text x="285" y="337.5" font-size="14" text-anchor="middle">charts and exact percentiles, rows on screen,</text>
+<text x="285" y="355.5" font-size="14" text-anchor="middle">top values, or an exported file</text>
+</svg>

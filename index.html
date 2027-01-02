@@ -4,55 +4,105 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; worker-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
-<meta name="description" content="Explore very large JSON log files in your browser. Filters, error and latency charts, and a trace waterfall. Files are not uploaded.">
-<title>tracesift: explore large JSON logs in the browser</title>
+<meta name="description" content="Explore large JSON log files in your browser. Filter JSONL and NDJSON, chart errors and latency, and follow a trace. Nothing is uploaded.">
+<title>JSON log viewer for large files - tracesift</title>
+<link rel="canonical" href="https://ragnar-lothbrok.github.io/tracesift/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="tracesift">
+<meta property="og:title" content="JSON log viewer for large files - tracesift">
+<meta property="og:description" content="Explore large JSON log files in your browser. Filter JSONL and NDJSON, chart errors and latency, and follow a trace. Nothing is uploaded.">
+<meta property="og:url" content="https://ragnar-lothbrok.github.io/tracesift/">
+<meta property="og:image" content="https://ragnar-lothbrok.github.io/tracesift/docs/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="tracesift with a made-up log open: matching lines lie as gold grains along a strip that stands for the whole file.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="JSON log viewer for large files - tracesift">
+<meta name="twitter:description" content="Explore large JSON log files in your browser. Filter JSONL and NDJSON, chart errors and latency, and follow a trace. Nothing is uploaded.">
+<meta name="twitter:image" content="https://ragnar-lothbrok.github.io/tracesift/docs/preview.png">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="theme.css">
 <link rel="stylesheet" href="style.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  "name": "tracesift",
+  "url": "https://ragnar-lothbrok.github.io/tracesift/",
+  "description": "Explore large JSON log files in your browser. Filter JSONL and NDJSON, chart errors and latency, and follow a trace. Nothing is uploaded.",
+  "applicationCategory": "DeveloperApplication",
+  "operatingSystem": "Any, in a current web browser",
+  "browserRequirements": "Needs JavaScript",
+  "isAccessibleForFree": true,
+  "license": "https://opensource.org/license/mit",
+  "image": "https://ragnar-lothbrok.github.io/tracesift/docs/preview.png",
+  "featureList": ["Opens JSONL, NDJSON and gzipped files", "Text and field search", "Errors over time", "Exact p50, p95 and p99 latency", "Trace waterfall", "Export of the filtered lines"]
+}
+</script>
 <script type="module" src="src/main.js"></script>
 </head>
-<body>
+<body data-mode="sample">
 <header>
-  <h1>tracesift</h1>
+  <a class="brand" href="./"><svg viewBox="0 0 28 20" width="28" height="20" aria-hidden="true"><path class="pan-side" d="M1 5h26l-5 11a4 4 0 0 1-3.600 2H9.600A4 4 0 0 1 6 16z"/><g class="nuggets"><circle cx="10" cy="11" r="2.400"/><circle cx="15" cy="13" r="2.400"/><circle cx="18.500" cy="9.500" r="2"/></g></svg>tracesift</a>
   <span id="fileinfo"></span>
   <span class="grow"></span>
   <label class="button" id="openlabel">Open files<input type="file" id="file" class="sr" multiple></label>
   <button id="theme" type="button" aria-label="Switch between light and dark">Theme</button>
 </header>
 
-<main id="welcome">
-  <h2>Explore a large JSON log file without uploading it</h2>
-  <p>Drop a <code>.jsonl</code> or <code>.ndjson</code> file anywhere on this page, or a gzipped one, or several at once. They are read on your computer and never sent anywhere.</p>
-  <p id="viewnote" class="quiet" hidden>This link carries a saved view. Open the same file to see it.</p>
-  <p class="actions"><button class="primary" id="choose" type="button">Choose files</button> <button id="sample" type="button">Try the sample</button> <button id="otlpsample" type="button">Try the OTLP sample</button></p>
-  <p class="quiet">The samples are made-up data from an imaginary shop. <a href="https://github.com/ragnar-lothbrok/tracesift">Source code and docs</a></p>
-</main>
+<main>
+<section id="welcome">
+  <div>
+    <h1>Pan a huge JSON log for the lines that matter</h1>
+    <p>Drop a <code>.jsonl</code> or <code>.ndjson</code> file on this page, plain or gzipped, one or several. It is read on your computer and never uploaded.</p>
+    <p id="viewnote" hidden>This link carries a saved view. Open the same file to see it.</p>
+  </div>
+  <div class="actions">
+    <button class="primary" id="choose" type="button">Choose files</button>
+    <p>Below is a made-up log from an imaginary shop. <button id="sample" type="button">Try the sample</button> <button id="otlpsample" type="button">Try the OTLP sample</button></p>
+  </div>
+</section>
 
+<div id="stage">
 <section id="loading" hidden aria-live="polite">
   <p id="loadtext"></p>
-  <progress id="loadbar" max="1" value="0"></progress>
+  <progress id="loadbar" max="1" value="0" aria-label="Loading"></progress>
   <button id="cancel" type="button">Cancel</button>
 </section>
 
 <p id="notice" role="alert" hidden></p>
 
-<main id="app" hidden>
-  <details id="mapping">
-    <summary>Fields <span id="mapsummary"></span></summary>
-    <form id="mapform"></form>
-  </details>
-
-  <div id="filters">
-    <input id="q" type="search" autocomplete="off" spellcheck="false" aria-label="Search" placeholder='timeout  status>=500  service=payment  -"health check"'>
-    <div id="levels" role="group" aria-label="Levels"></div>
-    <button id="badbutton" type="button" aria-pressed="false"></button>
+<section id="app" aria-label="Log explorer" hidden>
+  <div id="wash">
+    <div id="filters">
+      <input id="q" type="search" autocomplete="off" spellcheck="false" aria-label="Search" placeholder='timeout  status>=500  service=payment  -"health check"'>
+      <div id="levels" role="group" aria-label="Levels"></div>
+      <select id="filepick" aria-label="File" hidden></select>
+      <button id="badbutton" type="button" aria-pressed="false"></button>
+    </div>
+    <div id="chips"></div>
+    <div id="yield"><span id="status" aria-live="polite"></span> <button id="stop" type="button" hidden>Stop</button><button id="follow" type="button" aria-pressed="false" title="Read new lines as they are written to the file" hidden>Follow file</button><span id="rivernote"></span></div>
+    <div id="river" role="slider" tabindex="0" aria-label="Place in the file" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
+    <div id="riverends" aria-hidden="true"><span>line 1</span><span id="lastline"></span></div>
   </div>
-  <div id="chips"></div>
+
+  <div id="bank">
+  <div id="settings">
+    <details id="mapping">
+      <summary>Fields <span id="mapsummary"></span></summary>
+      <form id="mapform"></form>
+    </details>
+    <button id="zone" type="button">Show local time</button>
+  </div>
 
   <div id="charts">
     <figure>
       <figcaption><b>Errors over time</b> <span id="errinfo"></span></figcaption>
       <div id="errchart" class="chart"></div>
       <details><summary>Show as table</summary><div id="errtable"></div></details>
+      <details id="times"><summary>Type a time range</summary>
+        <form id="timeform"><label>From <input id="timefrom" type="datetime-local" step="1"></label> <label>up to <input id="timeto" type="datetime-local" step="1"></label> <button>Keep this range</button> <span id="timesays" role="alert"></span></form>
+      </details>
     </figure>
     <figure>
       <figcaption><b>Latency</b> <span id="latinfo"></span></figcaption>
@@ -66,8 +116,6 @@
       <button role="tab" id="tab-lines" aria-selected="true" aria-controls="lines" type="button">Lines</button>
       <button role="tab" id="tab-traces" aria-selected="false" aria-controls="traces" type="button">Traces</button>
     </div>
-    <span id="status" aria-live="polite"></span>
-    <button id="stop" type="button" hidden>Stop</button>
     <span class="grow"></span>
     <span id="fieldtools">
       <input id="field" list="fieldlist" autocomplete="off" spellcheck="false" aria-label="Field name" placeholder="field, such as status">
@@ -77,18 +125,52 @@
     </span>
     <button id="copyview" type="button">Copy link to this view</button>
     <button id="export" type="button">Export lines</button>
+    <button id="exportcsv" type="button">Export CSV</button>
   </div>
-  <section id="lines" role="tabpanel" aria-labelledby="tab-lines">
+<section id="lines" role="tabpanel" aria-labelledby="tab-lines">
     <div class="row head" id="head"></div>
     <div id="scroller" tabindex="0" role="listbox" aria-label="Log lines"><div id="spacer"><div id="window"></div></div></div>
+    <div id="nothing" hidden><p><b>An empty pan.</b> No line passes the search and filters above.</p><button id="clearall" type="button">Clear search and filters</button></div>
   </section>
   <section id="traces" role="tabpanel" aria-labelledby="tab-traces" hidden></section>
+  </div>
+</section>
+</div>
+
+<section id="about">
+  <h2>What tracesift does</h2>
+  <p class="lead">It is a free JSON log viewer that runs in the browser. Open a log file, even one of a gigabyte, keep the lines you care about, see when the errors happened and how slow things were, and follow one request from start to finish.</p>
+  <p>It is for developers and people on call who have been handed a log file and a question: when a text editor cannot open the file, <code>grep</code> gives you lines but no picture, or the log may not be pasted into an online tool.</p>
+
+  <h2>How to use it</h2>
+  <ol>
+    <li><b>Open the log.</b> It needs one JSON object on each line, the format called JSON Lines, JSONL or NDJSON, or one JSON array. Gzipped files work as they are.</li>
+    <li><b>Search.</b> Type words, such as <code>timeout</code>, or test a field, such as <code>status&gt;=500</code>. The lines you keep settle in the river as gold, where they sit in the file.</li>
+    <li><b>Read the charts.</b> Drag across a burst of errors, or across the slow end of the latency chart, to keep only those lines.</li>
+    <li><b>Follow a trace.</b> Click a line and choose its whole trace to see every step of that request as a waterfall.</li>
+    <li><b>Save what is left</b> as a smaller <code>.jsonl</code> file.</li>
+  </ol>
+
+  <h2>Questions people ask</h2>
+  <h3>Is my log file uploaded anywhere?</h3>
+  <p>No. The browser reads the file from your disk. The page's own security rules forbid it from opening any connection, so there is nowhere for the data to go.</p>
+  <h3>How large a file can it open?</h3>
+  <p>The largest tested was 1 GB, with 4.7 million lines. It keeps a small index in memory and not the text, and goes back to the file when it needs a line. <a href="docs/how-it-works.html">How it works</a> has the measurements and the limits.</p>
+  <h3>How do I open a JSONL or NDJSON file?</h3>
+  <p>Drop it on this page. The file name does not matter. A file that is one big JSON array opens too.</p>
+  <h3>Does it read OpenTelemetry files?</h3>
+  <p>It reads OTLP JSON files, where one line holds a batch of spans, log records or metrics, and shows one row for each. <a href="docs/formats.html">Log formats</a> lists the field names it recognises.</p>
+  <h3>Which browsers work?</h3>
+  <p>The automatic tests run in Chrome. The main features were also tried in Firefox and in WebKit, the engine inside Safari, but not in Safari itself.</p>
+
+  <p class="links"><a href="docs/guide.html">Step-by-step guide</a> <a href="docs/search.html">Search examples</a> <a href="docs/index.html">Documentation</a> <a href="https://github.com/ragnar-lothbrok/tracesift">Source code</a></p>
+</section>
 </main>
 
 <dialog id="panel" aria-labelledby="paneltitle">
   <div class="panelhead"><h2 id="paneltitle"></h2><span class="grow"></span><button id="closepanel" type="button">Close</button></div>
   <div id="panelbody"></div>
 </dialog>
-<div id="drop" hidden>Drop the files to open them</div>
+<div id="drop" hidden>Drop the files into the pan</div>
 </body>
 </html>

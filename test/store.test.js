@@ -67,7 +67,7 @@ test('errors over time', () => {
 });
 
 test('query parsing and matching', () => {
-  assert.deepEqual(parseQuery('Time-out status>=500 -"health check" a.b!="x y"').map((t) => [t.kind, t.not, t.path, t.op, t.value]), [
+  assert.deepEqual(parseQuery('Time-out status>=500 -"health check" a.b!="x y"')[0].map((t) => [t.kind, t.not, t.path, t.op, t.value]), [
     ['text', false, undefined, undefined, 'time-out'], ['field', false, 'status', '>=', '500'], ['text', true, undefined, undefined, 'health check'], ['field', false, 'a.b', '!=', 'x y']]);
   const raw = JSON.stringify({ status: 502, service: 'Checkout', msg: 'Upstream TIMEOUT', user: { id: 'u1' }, ok: false });
   const hit = (q) => compileQuery(q)(raw);

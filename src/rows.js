@@ -43,15 +43,15 @@ export class RowReader {
   }
 
   // One row of the table. `columns` are extra field paths chosen by the user.
-  row(i, bytes, columns = []) {
+  row(i, bytes, columns = [], max = MAX_CELL) {
     const s = this.store, bad = s.flag[i] !== 0;
     const obj = bad ? null : this.object(i, bytes);
-    const text = obj ? '' : lineText(bytes.length > 65536 ? bytes.subarray(0, 65536) : bytes);
+    const text = obj ? '' : lineText(max <= 65536 && bytes.length > 65536 ? bytes.subarray(0, 65536) : bytes);
     return {
       n: i, number: s.lineNumber(i), file: s.fileOf(i), bad: !obj,
       time: s.time[i], level: s.level[i], duration: s.duration[i], trace: s.traceNames[s.trace[i]],
-      message: (obj ? toText(this.message(obj)) || this.text(i, bytes) : text).slice(0, MAX_CELL),
-      extra: columns.map((path) => (obj ? toText(getter(path)(obj)).slice(0, MAX_CELL) : '')),
+      message: (obj ? toText(this.message(obj)) || this.text(i, bytes) : text).slice(0, max),
+      extra: columns.map((path) => (obj ? toText(getter(path)(obj)).slice(0, max) : '')),
     };
   }
 }

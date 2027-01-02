@@ -203,7 +203,7 @@ const otlpSpan = (id, parent, name, start, ms, extra = {}) => ({ traceId: 'aaaa0
 test('OTLP values and shapes', () => {
   assert.deepEqual([{ stringValue: 'x' }, { intValue: '42' }, { intValue: '9007199254740993' }, { doubleValue: 1.5 }, { boolValue: false }, { arrayValue: { values: [{ intValue: 1 }, { stringValue: 'a' }] } }, { kvlistValue: { values: [{ key: 'k', value: { boolValue: true } }] } }, {}, undefined, 'bare'].map(plainValue),
     ['x', 42, '9007199254740993', 1.5, false, [1, 'a'], { k: true }, null, null, 'bare']);
-  for (const notBatch of [{ msg: 'x' }, { resourceSpans: 'no' }, { resourceSpans: [] }, { resourceLogs: [{ scopeLogs: [{ logRecords: [] }] }] }, { resourceMetrics: [{}] }, { resourceSpans: [null, { scopeSpans: [7, { spans: [null] }] }] }]) assert.equal(otlpRecords(notBatch), null);
+  for (const notBatch of [{ msg: 'x' }, { resourceSpans: 'no' }, { resourceSpans: [] }, { resourceLogs: [{ scopeLogs: [{ logRecords: [] }] }] }, { resourceMetrics: [{}] }, { resourceMetrics: [{ scopeMetrics: [{ metrics: [{ name: 'x', gauge: 7 }, { name: 'y', sum: { dataPoints: [null] } }] }] }] }, { resourceSpans: [null, { scopeSpans: [7, { spans: [null] }] }] }]) assert.equal(otlpRecords(notBatch), null);
   const [s] = otlpRecords(spanBatch('gateway', [otlpSpan('a1', '', 'GET /', 0, 100, { status: { code: 2, message: 'boom' }, events: [{ timeUnixNano: nano(T + 5), name: 'exception', attributes: attrs({ 'exception.type': 'Timeout' }) }] })]));
   assert.deepEqual(s, {
     startTimeUnixNano: nano(T), endTimeUnixNano: nano(T + 100), level: 'error', service: 'gateway', name: 'GET /', traceId: 'aaaa0000aaaa0000aaaa0000aaaa0000', spanId: 'a1', kind: 'SERVER', status: 'ERROR', statusMessage: 'boom', scope: 'shop.http',
@@ -218,6 +218,27 @@ test('OTLP values and shapes', () => {
   ] }] }] });
   assert.deepEqual(logs[0], { timeUnixNano: nano(T), severityText: 'ERROR', severityNumber: 17, service: 'pay', body: 'card declined', traceId: 'tt', spanId: 'ss', scope: 'app', attributes: { amount: 12.5 }, resource: { 'service.name': 'pay' } });
   assert.deepEqual([logs[1].timeUnixNano, logs[1].severityNumber, logs[1].body], [nano(T + 1), 14, '{"event":"retry"}']);
+});
+
+test('OTLP metrics give one record for each data point', () => {
+  const batch = (metrics) => otlpRecords({ resourceMetrics: [{ resource: { attributes: attrs({ 'service.name': 'cart' }) }, scopeMetrics: [{ scope: { name: 'm' }, metrics }] }] });
+  const base = { timeUnixNano: nano(T), service: 'cart', scope: 'm', resource: { 'service.name': 'cart' } }, time = { timeUnixNano: nano(T) };
+  assert.deepEqual(batch([
+    { name: 'queue', unit: '1', gauge: { dataPoints: [{ ...time, asInt: '0', attributes: attrs({ q: 'a' }) }, { ...time, asDouble: 2.5 }] } },
+    { name: 'wait', unit: 'ms', histogram: { dataPoints: [{ ...time, count: '3', sum: 30.5, min: 1, max: 20, bucketCounts: ['1', '2'], explicitBounds: [5] }] } },
+  ]), [
+    { ...base, name: 'queue', unit: '1', metric: 'gauge', value: 0, attributes: { q: 'a' } },
+    { ...base, name: 'queue', unit: '1', metric: 'gauge', value: 2.5 },
+    { ...base, name: 'wait', unit: 'ms', metric: 'histogram', count: 3, sum: 30.5, min: 1, max: 20, bounds: [5], buckets: [1, 2] },
+  ]);
+  const [total, size, summary] = otlpRecords({ resource_metrics: [{ scope_metrics: [{ metrics: [
+    { name: 'total', sum: { data_points: [{ time_unix_nano: 1, as_int: 7 }] } },
+    { name: 'size', exponential_histogram: { data_points: [{ count: 2, scale: 1, zero_count: '0', positive: { offset: 1, bucketCounts: ['2'] } }] } },
+    { name: 'old', summary: { data_points: [{ count: 1, sum: 4, quantile_values: [{ value: 3 }, { quantile: 1, value: 4 }] }] } },
+  ] }] }] });
+  assert.deepEqual([total.timeUnixNano, total.metric, total.value], [1, 'sum', 7]);
+  assert.deepEqual([size.metric, size.scale, size.zeroCount, size.positive.offset], ['exponential histogram', 1, 0, 1]);
+  assert.deepEqual(summary.quantiles, [{ quantile: 0, value: 3 }, { quantile: 1, value: 4 }]);
 });
 
 test('an OTLP span file: one row per span, shared line numbers, a working waterfall', async () => {

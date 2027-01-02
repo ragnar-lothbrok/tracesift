@@ -4,7 +4,7 @@ Thanks for wanting to help. tracesift is open source under the [MIT licence](LIC
 
 ## What you need
 
-- Node 20 or later. Node 22 or later if you want to run the benchmark.
+- Node 20 or later. Node 22 or later for the browser tests and the benchmark.
 - A Chromium-based browser such as Chrome.
 - Git.
 
@@ -22,15 +22,21 @@ Open http://localhost:4725/ and press "Try the sample". The browser loads the fi
 
 ## Tests
 
-There is one automated suite:
+Start with the unit tests:
 
 ```bash
 npm test
 ```
 
-It runs the unit tests in `test/` with Node's own test runner and takes less than a second. It includes two checks on the project itself: that no code able to send data has been added, and that the documentation pages agree with the code.
+It runs the unit tests in `test/` with Node's own test runner and takes a few seconds. It includes two checks on the project itself: that no code able to send data has been added, and that the documentation pages agree with the code.
 
-The page itself has no automated browser tests, so check your change by hand as well:
+If you changed the page or the worker, run the browser tests too. They need Node 22 or later and Chrome (set `CHROME=/path/to/chrome` if it is not found):
+
+```bash
+npm run test:browser
+```
+
+They cannot judge how things look, so check your change by hand as well:
 
 - Load the sample and use the part you changed.
 - Look at it in light and dark (the Theme button) and at phone width.
@@ -48,9 +54,10 @@ The benchmark starts its own headless Chrome with an empty profile. Generated fi
 ## Where things are
 
 - `index.html`, `style.css`: the page.
+- `theme.css`: every colour, font, space and duration, for the app and the docs. Change them here only; a test checks the contrast of both themes.
 - `src/main.js`, `charts.js`, `virtual.js`, `format.js`: what runs in the page.
 - `src/worker.js`, `source.js`: what runs in the background worker, and reading files.
-- `src/lines.js`, `fields.js`, `store.js`, `query.js`, `stats.js`, `trace.js`, `synthetic.js`: plain logic with no browser features, which is why the tests can run it in Node. Keep it that way.
+- `src/lines.js`, `records.js`, `csv.js`, `fields.js`, `store.js`, `query.js`, `stats.js`, `trace.js`, `synthetic.js`: plain logic with no browser features, which is why the tests can run it in Node. Keep it that way.
 - `test/`: one test file per area.
 - `tools/`: the local server, the log generator, the benchmark and the docs table script.
 - `docs/`: the documentation site, plain HTML and CSS.

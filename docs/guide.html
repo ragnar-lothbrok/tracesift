@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="description" content="Seven steps from a JSON log file to an answer: open it, find when errors began, narrow it down, follow one request and share what you found.">
+<title>How to analyse a JSON log file - tracesift</title>
+<link rel="canonical" href="https://ragnar-lothbrok.github.io/tracesift/docs/guide.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="tracesift">
+<meta property="og:title" content="How to analyse a JSON log file - tracesift">
+<meta property="og:description" content="Seven steps from a JSON log file to an answer: open it, find when errors began, narrow it down, follow one request and share what you found.">
+<meta property="og:url" content="https://ragnar-lothbrok.github.io/tracesift/docs/guide.html">
+<meta property="og:image" content="https://ragnar-lothbrok.github.io/tracesift/docs/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="tracesift with a made-up log open: matching lines lie as gold grains along a strip that stands for the whole file.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="How to analyse a JSON log file - tracesift">
+<meta name="twitter:description" content="Seven steps from a JSON log file to an answer: open it, find when errors began, narrow it down, follow one request and share what you found.">
+<meta name="twitter:image" content="https://ragnar-lothbrok.github.io/tracesift/docs/preview.png">
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../theme.css">
+<link rel="stylesheet" href="docs.css">
+</head>
+<body>
+<header><div>
+<strong><a href="index.html"><img src="../icon.svg" width="26" height="26" alt="">tracesift</a></strong>
+<nav aria-label="Documentation"><a href="index.html">Overview</a><a href="guide.html" aria-current="page">How to use it</a><a href="index.html#run-it-locally">Run it locally</a><a href="formats.html">Log formats</a><a href="search.html">Searching</a><a href="how-it-works.html">How it works</a><a href="https://github.com/ragnar-lothbrok/tracesift">Source</a></nav>
+<a class="button" href="../">Open the app</a>
+</div></header>
+<main>
+<h1>How to use it</h1>
+<p class="lead">From a log file to an answer, in the order you would normally work. The page opens with a made-up log and a search for "timeout". Press <b>Try the sample</b> to see all of its lines and follow along.</p>
+
+<h2>1. Open a file</h2>
+<p>Drop the file anywhere on the page, or press <b>Open files</b>. It can be plain or gzipped, and you can pick several at once. The file must hold one JSON object on each line, or one JSON array of objects; see <a href="formats.html">Log formats</a>. Nothing is uploaded.</p>
+<p>A progress bar shows while it loads, and <b>Cancel</b> keeps the lines read so far. At the top you then see the file name, its size and the number of lines.</p>
+<p>If the file is still being written, press <b>Follow file</b>. New lines are added once a second, with your search and filters still in force; press it again to stop. The button is there in Chrome, Edge and other browsers built on Chromium, for one plain file with an object on each line.</p>
+
+<h2>2. Check the fields</h2>
+<p>The <b>Fields</b> line says which JSON fields were taken as time, level, message, trace id and duration. Look at it once before trusting the charts. If one is wrong, or the duration says "assumed", click <b>Fields</b>, choose the right one and press <b>Read again with these fields</b>.</p>
+
+<h2>3. See when it went wrong</h2>
+<img src="screenshot.png" width="1920" height="1200" alt="The sample file open: the search box, the level buttons and the river on top, errors over time and latency side by side, and the table of lines below with the service added as a column.">
+<ul>
+<li>A cluster of bars in <b>Errors over time</b> is usually where to start. Click a bar, or drag across several, to keep only that time range.</li>
+<li><b>Latency</b> shows how long things took. p95 is the time that 95% of the lines stayed within. Drag over the right-hand end to keep only the slow ones.</li>
+<li>Each filter from a chart appears as a small button under the search box. Click it to remove the filter.</li>
+<li>For exact times, open <b>Type a time range</b> under the chart. <b>Show local time</b> switches the whole page from UTC to the clock of your computer.</li>
+</ul>
+
+<h2>4. Narrow it down</h2>
+<p>Type in the search box, for example <code>timeout</code>, <code>status&gt;=500</code> or <code>service=payment -"health check"</code>. For files over 50 MB, press Enter to start. <a href="search.html">Searching</a> lists everything it understands. Click a level to hide it, or double-click to show only that one. Hiding any level also leaves out bad lines, because they have no level; the <b>bad lines</b> button shows just those.</p>
+<p>The dark strip under the search box is the river: the whole file from its first line to its last. The lines you keep settle on it as gold grains, where they sit in the file, so you can see whether they come in one burst or all the way through. The note above it says how many lines one grain stands for. The outlined pan marks the part the table is showing. Click the river to go to that part of the file.</p>
+<p>Click <b>Time</b> or <b>Duration</b> above the table to sort by it, and again to turn the order round. <b>Line</b> goes back to the order of the file. With several files open, sorting by time puts their lines in the order things happened, and the <b>all files</b> list keeps the lines of one file.</p>
+
+<h2>5. Find what the failures have in common</h2>
+<p>Type a field name such as <code>service</code> in the box under the charts and press <b>Top values</b>. The most common values in the lines you have left are counted. <b>Only</b> keeps the lines with that value and <b>Hide</b> removes them. Press <b>Add column</b> instead to see the field beside every line.</p>
+<img src="top-values.png" width="1920" height="1200" alt="The top values panel for the field service: five services with their line counts, shares, and Only and Hide buttons.">
+
+<h2>6. Follow one request</h2>
+<p>Click a line to read it in full, then <b>Show whole trace</b>. Or open the <b>Traces</b> tab, which lists requests with the most errors first and can also sort by duration. The waterfall shows which step was slow and which one failed first. <b>Filter to this trace</b> takes you back to the table with only its lines.</p>
+<img src="trace.png" width="1920" height="1200" alt="The trace panel: a waterfall of five spans, two of them failed payment calls, and below it the seven lines of the trace in file order.">
+
+<h2>7. Share what you found</h2>
+<ul>
+<li><b>Export lines</b> saves the lines you have left as a new <code>.jsonl</code> file. Check what is in it before you send it on.</li>
+<li><b>Export CSV</b> saves the table, with your extra columns, for a spreadsheet. Times in it are in UTC. A text cell that a spreadsheet would run as a formula gets an apostrophe in front.</li>
+<li><b>Copy link to this view</b> copies a link with your search, filters, columns and field choices. It does not contain the file, only its size and number of lines, so the other person opens the link and then opens their own copy.</li>
+</ul>
+
+<h2>Keys</h2>
+<div class="wide"><table>
+<thead><tr><th>Key</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><th>Enter, in the search box</th><td>Search now.</td></tr>
+<tr><th>Arrow up and down, in the table</th><td>Move by one line.</td></tr>
+<tr><th>Page Up and Page Down</th><td>Move by one screen.</td></tr>
+<tr><th>Home and End</th><td>Go to the first or last line.</td></tr>
+<tr><th>Enter, in the table</th><td>Open the line.</td></tr>
+<tr><th>Arrow left and right, on the river</th><td>Go to the previous or next grains of gold. Home and End go to the first and last line kept.</td></tr>
+<tr><th>Escape</th><td>Close the side panel.</td></tr>
+</tbody></table></div>
+
+<h2>When something looks wrong</h2>
+<div class="wide"><table>
+<thead><tr><th>What you see</th><th>What to do</th></tr></thead>
+<tbody>
+<tr><td>"No line is a JSON object"</td><td>The file is not JSON, or its objects sit deeper inside one big object. Take them out first, for example with <code>jq -c '.items[]' in.json &gt; out.jsonl</code>.</td></tr>
+<tr><td>The error chart is empty</td><td>No time or level field was recognised. Choose them under <b>Fields</b>.</td></tr>
+<tr><td>Durations are a thousand times too big or small</td><td>Change "Duration unit" under <b>Fields</b>.</td></tr>
+<tr><td>A field is not in the lists</td><td>It first appears later in the file. Type its name; any name is accepted.</td></tr>
+<tr><td>"The gzip data is damaged or cut short"</td><td>The lines before that point are shown. Get a complete copy of the file to see the rest.</td></tr>
+<tr><td>"This may be another file"</td><td>The view link was made for a file of another size. The search still works; the results will differ.</td></tr>
+<tr><td>"The file can no longer be read"</td><td>It was moved or changed while open. Open it again.</td></tr>
+</tbody></table></div>
+</main>
+<footer>tracesift is open source under the MIT licence. These pages describe version 0.1.</footer>
+</body>
+</html>

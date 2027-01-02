@@ -4,20 +4,41 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
-<meta name="description" content="The tracesift index, gzip handling, privacy, measured performance, limits and scripts.">
-<title>How it works - tracesift</title>
+<meta name="description" content="How a web page reads a 1 GB JSON log file without holding it in memory: the line index, gzip handling, privacy, measured speed and known limits.">
+<title>Reading a 1 GB log file in the browser - tracesift</title>
+<link rel="canonical" href="https://ragnar-lothbrok.github.io/tracesift/docs/how-it-works.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="tracesift">
+<meta property="og:title" content="Reading a 1 GB log file in the browser - tracesift">
+<meta property="og:description" content="How a web page reads a 1 GB JSON log file without holding it in memory: the line index, gzip handling, privacy, measured speed and known limits.">
+<meta property="og:url" content="https://ragnar-lothbrok.github.io/tracesift/docs/how-it-works.html">
+<meta property="og:image" content="https://ragnar-lothbrok.github.io/tracesift/docs/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="tracesift with a made-up log open: matching lines lie as gold grains along a strip that stands for the whole file.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Reading a 1 GB log file in the browser - tracesift">
+<meta name="twitter:description" content="How a web page reads a 1 GB JSON log file without holding it in memory: the line index, gzip handling, privacy, measured speed and known limits.">
+<meta name="twitter:image" content="https://ragnar-lothbrok.github.io/tracesift/docs/preview.png">
 <link rel="icon" href="../icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../theme.css">
 <link rel="stylesheet" href="docs.css">
 </head>
 <body>
 <header><div>
-<strong><a href="index.html">tracesift</a></strong>
-<nav aria-label="Documentation"><a href="index.html">Overview</a><a href="index.html#run-it-locally">Run it locally</a><a href="formats.html">Log formats</a><a href="search.html">Searching</a><a href="how-it-works.html" aria-current="page">How it works</a><a href="https://github.com/ragnar-lothbrok/tracesift">Source</a></nav>
+<strong><a href="index.html"><img src="../icon.svg" width="26" height="26" alt="">tracesift</a></strong>
+<nav aria-label="Documentation"><a href="index.html">Overview</a><a href="guide.html">How to use it</a><a href="index.html#run-it-locally">Run it locally</a><a href="formats.html">Log formats</a><a href="search.html">Searching</a><a href="how-it-works.html" aria-current="page">How it works</a><a href="https://github.com/ragnar-lothbrok/tracesift">Source</a></nav>
 <a class="button" href="../">Open the app</a>
 </div></header>
 <main>
 <h1>How it works</h1>
 <p class="lead">tracesift never holds the whole file in memory. It keeps a small index and goes back to the file for text.</p>
+
+<h2>The parts</h2>
+<a href="architecture.svg"><img src="architecture.svg" width="1520" height="720" alt="Parts of tracesift: a static host sends the page files once; in the browser the page asks a background worker, which reads the log files, keeps an index in memory and a temporary copy of gzipped text. Nothing goes back to the host."></a>
+<h2>One line of a file</h2>
+<a href="one-line.svg"><img src="one-line.svg" width="1340" height="430" alt="When a file is opened each line is split off, parsed once and reduced to numbers in the index. Later the index does the filtering, and text is read again only for the rows that are left."></a>
+<p>Click a picture to see it full size. Both are pages of one <a href="tracesift.drawio">draw.io file</a>, which you can open at <a href="https://app.diagrams.net/">app.diagrams.net</a> or in the draw.io app.</p>
 
 <h2>Reading the file</h2>
 <p>A background worker reads a plain file in 4 MB pieces, so the page stays responsive and a Cancel button works throughout. The pieces are split into lines by byte, not by character. In UTF-8 the line feed byte never appears inside a longer character, so a character cut in half between two pieces is whole again by the time its line is read.</p>
@@ -48,12 +69,22 @@
 <h2>Several files</h2>
 <p>Files opened together are treated as one long text: each file in turn, in name order, with a line break added where a file does not end with one. The index notes where each file starts, which is how a row knows its file and its line number there. Each gzipped file gets its own temporary copy.</p>
 
+<h2>JSON arrays and indented JSON</h2>
+<p>The first 64 KB of a file show whether it is a file of lines or one JSON document. A document is cut into records by counting brackets outside strings, without parsing the whole of it, so a big array does not have to fit in memory. From there on a record is treated like a line. When it is exported, each line break in it becomes a space, which makes it one line and changes nothing else.</p>
+
+<h2>Following a file</h2>
+<p>The browser lets a page keep hold of a file you chose, and ask for its present size. Once a second the page does so, reads only what was added, and runs the search on the new rows alone. If the last line had no line break it may have been half written, so it is taken out and read again.</p>
+
+<h2>Sorting</h2>
+<p>Sorting orders the row numbers by the time or duration in the index. The rows on screen are then read one batch at a time, in the order they sit in the file, and put back in the order of the table.</p>
+
 <h2>Columns and top values</h2>
 <p>The index holds no field values beyond time, level, duration and trace. Extra columns are filled by parsing the lines on screen. Top values parses every line of the selection once and counts in memory, up to 50,000 different values, so on a big file it takes about as long as a field search. It can be stopped.</p>
 
 <h2>Gzip</h2>
 <p>A gzip file can only be read from the start, so there is no way to jump to a line later. While it is indexed, the decompressed text is written to the browser's private storage for this site (called OPFS), and lines are read back from there. That copy is deleted when you open another file. If the tab is closed first, it is deleted the next time a gzip file is opened here.</p>
-<p>Limits that follow from this: you need free disk space for the decompressed text; where private storage is not available, as in some private windows, the text is kept in memory and anything over 512 MB is refused; and a file made of several gzip parts joined together is only partly read, which the page tells you.</p>
+<p>Limits that follow from this: you need free disk space for the decompressed text; and where private storage is not available, as in some private windows, the text is kept in memory and anything over 512 MB is refused.</p>
+<p>A gzip file may be made of several parts joined together, as <code>cat a.gz b.gz</code> and block-wise gzip tools write them. The browser can only decompress one part at a time, so the page looks for the places where a new part begins and gives each part to a decompressor of its own.</p>
 
 <h2>Privacy</h2>
 <p>The page has no server and makes no network requests once it has loaded. This is enforced twice: the page's content security policy forbids all connections, and a test fails if code that could send data is added. Nothing about your file is kept after you leave. The only things stored are your light or dark theme choice and, for a gzip file, the temporary copy described above. A view link is put on your clipboard when you ask for it and is not kept anywhere by the page.</p>
@@ -77,13 +108,14 @@
 <li>1 GB is the largest file tested.</li>
 <li>A single line over 32 MB is counted as a bad line.</li>
 <li>At most 16.7 million distinct trace ids are tracked. Lines beyond that are still shown, without a trace link, and the page says how many.</li>
-<li>The trace view uses the first 5,000 lines of a trace and draws up to 1,000 spans.</li>
+<li>The trace view uses the first 50,000 lines of a trace and draws 1,000 spans at a time.</li>
 <li>The line panel shows the first 1 MB of a longer line.</li>
-<li>An export is put together in the browser before it is saved, so a very large one needs room for a second copy.</li>
-<li>Files are not followed as they grow. Several files are not sorted by time across files.</li>
+<li>An export over 256 MB is written straight to the file you choose in Chrome and Edge. Other browsers put it together first, which needs room for a second copy.</li>
+<li>Following a file works for one plain file, in browsers built on Chromium.</li>
+<li>A view link compares only the size and number of lines of the file, not its content.</li>
 <li>Up to 8 extra columns. Top values counts up to 50,000 different values and shows the 50 most common.</li>
-<li>OTLP metrics and protobuf files are not unpacked.</li>
-<li>Tested in Chrome only.</li>
+<li>OTLP files in the binary protobuf form are not read.</li>
+<li>The automated browser tests use Chrome. Firefox 162 and WebKit 27.2, the engine of Safari, were checked with a shorter script; Safari itself was not.</li>
 </ul>
 
 <h2>Scripts in the repository</h2>

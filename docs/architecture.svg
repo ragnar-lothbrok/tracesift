@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1520 720" width="1520" height="720" role="img" font-family="Helvetica, Arial, sans-serif" fill="#1f2937">
+<title>Parts of tracesift. A static host sends the page files once. Inside the browser the page talks to a background worker, which reads log files from disk, keeps an index in memory and a temporary copy of gzipped text. Nothing is sent back to the host.</title>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#374151"/></marker></defs>
+<rect width="1520" height="720" fill="#ffffff"/>
+<text x="20" y="32" font-size="20" font-weight="bold">tracesift: architecture</text>
+<rect x="20" y="50" width="280" height="640" rx="10" fill="none" stroke="#9ca3af" stroke-dasharray="6 4"/>
+<text x="34" y="73" font-size="15" font-weight="bold" fill="#4b5563">Outside the browser</text>
+<rect x="440" y="50" width="1060" height="640" rx="10" fill="none" stroke="#9ca3af" stroke-dasharray="6 4"/>
+<text x="454" y="73" font-size="15" font-weight="bold" fill="#4b5563">Your browser: log data never leaves it</text>
+<rect x="470" y="95" width="330" height="455" rx="10" fill="none" stroke="#9ca3af" stroke-dasharray="6 4"/>
+<text x="484" y="118" font-size="15" font-weight="bold" fill="#4b5563">Page</text>
+<rect x="920" y="95" width="560" height="575" rx="10" fill="none" stroke="#9ca3af" stroke-dasharray="6 4"/>
+<text x="934" y="118" font-size="15" font-weight="bold" fill="#4b5563">Background worker: src/worker.js</text>
+<polyline points="270,170 505,170" fill="none" stroke="#374151" stroke-width="1.6" marker-end="url(#a)"/>
+<polyline points="270,600 950,600" fill="none" stroke="#374151" stroke-width="1.6" marker-end="url(#a)"/>
+<polyline points="470,480 160,480 160,560" fill="none" stroke="#374151" stroke-width="1.6" marker-end="url(#a)"/>
+<polyline points="770,155 950,155" fill="none" stroke="#374151" stroke-width="1.6" marker-end="url(#a)"/>
+<polyline points="950,190 770,190" fill="none" stroke="#374151" stroke-width="1.6" marker-end="url(#a)"/>
+<polyline points="637,210 637,250" fill="none" stroke="#374151" stroke-width="1.6" marker-end="url(#a)"/>
+<polyline points="505,190 487,190 487,400 505,400" fill="none" stroke="#374151" stroke-width="1.6" marker-end="url(#a)"/>
+<polyline points="487,400 487,495 505,495" fill="none" stroke="#374151" stroke-width="1.6" marker-end="url(#a)"/>
+<polyline points="1070,320 1070,220" fill="none" stroke="#374151" stroke-width="1.6" marker-end="url(#a)" marker-start="url(#a)"/>
+<polyline points="1070,550 1070,400" fill="none" stroke="#374151" stroke-width="1.6" marker-end="url(#a)"/>
+<polyline points="1190,600 1250,600" fill="none" stroke="#374151" stroke-width="1.6" marker-end="url(#a)" marker-start="url(#a)"/>
+<polyline points="1190,570 1220,570 1220,175 1250,175" fill="none" stroke="#374151" stroke-width="1.6" marker-end="url(#a)"/>
+<polyline points="1220,175 1190,175" fill="none" stroke="#374151" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="50" y="130" width="220" height="80" rx="8" fill="#ffffff" stroke="#748287" stroke-width="1.5"/>
+<text x="160" y="157" font-size="16" font-weight="bold" text-anchor="middle">Static host</text>
+<text x="160" y="175" font-size="14" text-anchor="middle">GitHub Pages, or</text>
+<text x="160" y="193" font-size="14" text-anchor="middle">tools/serve.mjs</text>
+<rect x="50" y="560" width="220" height="80" rx="8" fill="#ffffff" stroke="#748287" stroke-width="1.5"/>
+<text x="160" y="596" font-size="16" font-weight="bold" text-anchor="middle">Your log files</text>
+<text x="160" y="614" font-size="14" text-anchor="middle">.jsonl, .ndjson, .gz</text>
+<rect x="505" y="130" width="265" height="80" rx="8" fill="#dbe9ec" stroke="#2b7187" stroke-width="1.5"/>
+<text x="637.5" y="166" font-size="16" font-weight="bold" text-anchor="middle">Controls and filters</text>
+<text x="637.5" y="184" font-size="14" text-anchor="middle">index.html, src/main.js</text>
+<rect x="505" y="250" width="265" height="90" rx="8" fill="#dbe9ec" stroke="#2b7187" stroke-width="1.5"/>
+<text x="637.5" y="282" font-size="16" font-weight="bold" text-anchor="middle">River, charts, table, panels</text>
+<text x="637.5" y="300" font-size="14" text-anchor="middle">src/river.js, src/charts.js</text>
+<text x="637.5" y="318" font-size="14" text-anchor="middle">src/virtual.js</text>
+<rect x="505" y="365" width="265" height="70" rx="8" fill="#dbe9ec" stroke="#2b7187" stroke-width="1.5"/>
+<text x="637.5" y="396" font-size="16" font-weight="bold" text-anchor="middle">View link, after the #</text>
+<text x="637.5" y="414" font-size="14" text-anchor="middle">src/view.js</text>
+<rect x="505" y="465" width="265" height="60" rx="8" fill="#f8e9c0" stroke="#a87400" stroke-width="1.5"/>
+<text x="637.5" y="491" font-size="16" font-weight="bold" text-anchor="middle">Theme choice</text>
+<text x="637.5" y="509" font-size="14" text-anchor="middle">localStorage</text>
+<rect x="950" y="130" width="240" height="90" rx="8" fill="#e3e9e8" stroke="#43545c" stroke-width="1.5"/>
+<text x="1070" y="162" font-size="16" font-weight="bold" text-anchor="middle">Search and statistics</text>
+<text x="1070" y="180" font-size="14" text-anchor="middle">src/query.js, src/stats.js</text>
+<text x="1070" y="198" font-size="14" text-anchor="middle">src/trace.js</text>
+<rect x="950" y="320" width="240" height="80" rx="8" fill="#f8e9c0" stroke="#a87400" stroke-width="1.5"/>
+<text x="1070" y="347" font-size="16" font-weight="bold" text-anchor="middle">Index, in memory</text>
+<text x="1070" y="365" font-size="14" text-anchor="middle">34 bytes a row, no text</text>
+<text x="1070" y="383" font-size="14" text-anchor="middle">src/store.js</text>
+<rect x="950" y="550" width="240" height="100" rx="8" fill="#e3e9e8" stroke="#43545c" stroke-width="1.5"/>
+<text x="1070" y="587" font-size="16" font-weight="bold" text-anchor="middle">Read, split, understand</text>
+<text x="1070" y="605" font-size="14" text-anchor="middle">src/source.js, src/records.js</text>
+<text x="1070" y="623" font-size="14" text-anchor="middle">src/fields.js, src/otlp.js</text>
+<rect x="1250" y="130" width="205" height="90" rx="8" fill="#e3e9e8" stroke="#43545c" stroke-width="1.5"/>
+<text x="1352.5" y="162" font-size="16" font-weight="bold" text-anchor="middle">Rows, values, export</text>
+<text x="1352.5" y="180" font-size="14" text-anchor="middle">src/rows.js</text>
+<text x="1352.5" y="198" font-size="14" text-anchor="middle">src/values.js</text>
+<rect x="1250" y="560" width="205" height="80" rx="8" fill="#f8e9c0" stroke="#a87400" stroke-width="1.5"/>
+<text x="1352.5" y="587" font-size="16" font-weight="bold" text-anchor="middle">Gzip: temporary copy</text>
+<text x="1352.5" y="605" font-size="14" text-anchor="middle">private browser storage</text>
+<text x="1352.5" y="623" font-size="14" text-anchor="middle">(OPFS)</text>
+<text x="370" y="163" font-size="14" text-anchor="middle" fill="#374151">page files, once</text>
+<text x="610" y="593" font-size="14" text-anchor="middle" fill="#374151">bytes, read when needed</text>
+<text x="370" y="473" font-size="14" text-anchor="middle" fill="#374151">saved export</text>
+<text x="860" y="148" font-size="14" text-anchor="middle" fill="#374151">questions</text>
+<text x="860" y="211" font-size="14" text-anchor="middle" fill="#374151">answers</text>
+<text x="1110" y="277" font-size="14" text-anchor="middle" fill="#374151">filter</text>
+<text x="1012" y="476" font-size="14" text-anchor="middle" fill="#374151">numbers</text>
+<text x="1012" y="494" font-size="14" text-anchor="middle" fill="#374151">for each row</text>
+<text x="1330" y="367" font-size="14" text-anchor="middle" fill="#374151">text of the lines</text>
+<text x="1330" y="385" font-size="14" text-anchor="middle" fill="#374151">asked for, read</text>
+<text x="1330" y="403" font-size="14" text-anchor="middle" fill="#374151">again by position</text>
+<text x="160" y="278" font-size="14" text-anchor="middle" fill="#374151">No arrow returns</text>
+<text x="160" y="296" font-size="14" text-anchor="middle" fill="#374151">to the host: the page</text>
+<text x="160" y="314" font-size="14" text-anchor="middle" fill="#374151">may not connect</text>
+<text x="160" y="332" font-size="14" text-anchor="middle" fill="#374151">to anything.</text>
+</svg>

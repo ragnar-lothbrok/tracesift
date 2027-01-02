@@ -8,8 +8,8 @@
 const MAX_HEIGHT = 8e6, PAGE = 100, KEEP_PAGES = 40;
 
 export class VirtualList {
-  constructor(scroller, spacer, win, { rowHeight, fetch, render, onOpen, onError }) {
-    Object.assign(this, { scroller, spacer, win, rowHeight, fetch, render, onOpen, onError });
+  constructor(scroller, spacer, win, { rowHeight, fetch, render, onOpen, onError, onView }) {
+    Object.assign(this, { scroller, spacer, win, rowHeight, fetch, render, onOpen, onError, onView });
     this.count = 0;
     this.version = 0;
     this.pages = new Map();
@@ -35,6 +35,16 @@ export class VirtualList {
     this.draw();
   }
 
+  // More rows at the end of the same list. A reader at the end stays there.
+  grow(count) {
+    const atEnd = this.top >= this.maxTop - this.rowHeight && this.count * this.rowHeight > this.scroller.clientHeight;
+    this.count = count;
+    this.version++;
+    this.pages.clear();
+    this.spacer.style.height = `${Math.max(1, Math.min(MAX_HEIGHT, count * this.rowHeight))}px`;
+    if (atEnd) this.#goto(this.maxTop); else this.draw();
+  }
+
   get maxTop() { return Math.max(0, this.count * this.rowHeight - this.scroller.clientHeight); }
   get maxScroll() { return Math.max(0, this.scroller.scrollHeight - this.scroller.clientHeight); }
 
@@ -57,6 +67,12 @@ export class VirtualList {
     this.scroller.scrollTop = this.maxTop <= this.maxScroll + 1 ? this.top : (this.top / this.maxTop) * this.maxScroll;
     this.lastScroll = this.scroller.scrollTop;
     this.draw();
+  }
+
+  // Brings one row to the top of the view and makes it the current one.
+  jump(i) {
+    this.current = Math.max(0, Math.min(this.count - 1, i));
+    this.#goto(this.current * this.rowHeight);
   }
 
   #onKey(e) {
@@ -113,5 +129,6 @@ export class VirtualList {
       rows.push(r);
     }
     this.win.replaceChildren(...rows);
+    this.onView?.(first, Math.max(0, n));
   }
 }

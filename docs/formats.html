@@ -4,33 +4,49 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
-<meta name="description" content="The file format tracesift reads, the field names it recognises, and how it reads times, levels and durations.">
-<title>Log formats - tracesift</title>
+<meta name="description" content="Which JSON log files tracesift can read: JSON Lines, NDJSON, gzip and OTLP, with the field names, time formats, levels and durations it knows.">
+<title>JSONL, NDJSON and OTLP log formats - tracesift</title>
+<link rel="canonical" href="https://ragnar-lothbrok.github.io/tracesift/docs/formats.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="tracesift">
+<meta property="og:title" content="JSONL, NDJSON and OTLP log formats - tracesift">
+<meta property="og:description" content="Which JSON log files tracesift can read: JSON Lines, NDJSON, gzip and OTLP, with the field names, time formats, levels and durations it knows.">
+<meta property="og:url" content="https://ragnar-lothbrok.github.io/tracesift/docs/formats.html">
+<meta property="og:image" content="https://ragnar-lothbrok.github.io/tracesift/docs/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="tracesift with a made-up log open: matching lines lie as gold grains along a strip that stands for the whole file.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="JSONL, NDJSON and OTLP log formats - tracesift">
+<meta name="twitter:description" content="Which JSON log files tracesift can read: JSON Lines, NDJSON, gzip and OTLP, with the field names, time formats, levels and durations it knows.">
+<meta name="twitter:image" content="https://ragnar-lothbrok.github.io/tracesift/docs/preview.png">
 <link rel="icon" href="../icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../theme.css">
 <link rel="stylesheet" href="docs.css">
 </head>
 <body>
 <header><div>
-<strong><a href="index.html">tracesift</a></strong>
-<nav aria-label="Documentation"><a href="index.html">Overview</a><a href="index.html#run-it-locally">Run it locally</a><a href="formats.html" aria-current="page">Log formats</a><a href="search.html">Searching</a><a href="how-it-works.html">How it works</a><a href="https://github.com/ragnar-lothbrok/tracesift">Source</a></nav>
+<strong><a href="index.html"><img src="../icon.svg" width="26" height="26" alt="">tracesift</a></strong>
+<nav aria-label="Documentation"><a href="index.html">Overview</a><a href="guide.html">How to use it</a><a href="index.html#run-it-locally">Run it locally</a><a href="formats.html" aria-current="page">Log formats</a><a href="search.html">Searching</a><a href="how-it-works.html">How it works</a><a href="https://github.com/ragnar-lothbrok/tracesift">Source</a></nav>
 <a class="button" href="../">Open the app</a>
 </div></header>
 <main>
 <h1>Log formats</h1>
-<p class="lead">tracesift reads files with one JSON object per line. This page says exactly what is accepted and how each value is read.</p>
+<p class="lead">tracesift reads files with one JSON object per line, and files that are one JSON array. This page says exactly what is accepted and how each value is read.</p>
 
 <h2>The file</h2>
 <ul>
 <li>One JSON object on each line, in UTF-8. This is the format called JSON Lines or NDJSON. The name of the file does not matter.</li>
 <li>Lines may end with a line feed or with a carriage return and line feed. The last line does not need an ending.</li>
 <li>A gzipped file is recognised by its content, not by its name.</li>
-<li>Several files can be opened together. They are read in the order of their names, with numbers compared as numbers (<code>app.log.2</code> before <code>app.log.10</code>), and shown as one set of lines in that order. Lines are not sorted by time across files. Each file keeps its own line numbers, and a file that does not end with a line break is still kept apart from the next.</li>
+<li>Several files can be opened together. They are read in the order of their names, with numbers compared as numbers (<code>app.log.2</code> before <code>app.log.10</code>), and shown as one set of lines in that order. Click Time above the table to sort the lines of all files by time. Each file keeps its own line numbers, and a file that does not end with a line break is still kept apart from the next.</li>
 <li>Blank lines are skipped and counted. Line numbers still match a text editor.</li>
 <li>A line that is not valid JSON, or is valid JSON but not an object (a number, a string, an array), is a <em>bad line</em>. It is kept, counted and shown under the "bad lines" button with the reason.</li>
 </ul>
 <pre><code>{"time":"2026-01-15T10:07:25.471Z","level":"info","service":"gateway","msg":"GET /products received","traceId":"7581b0f9","spanId":"a1"}
 {"time":"2026-01-15T10:07:26.840Z","level":"error","service":"payment","msg":"charge card failed","traceId":"7581b0f9","spanId":"b2","parentSpanId":"a1","durationMs":1140.5}</code></pre>
-<p>Not supported: a file that is one big JSON array, indented JSON that spans several lines, and OTLP export files where each line holds a whole batch.</p>
+<p>Two other shapes are recognised from the start of the file: one big JSON array, and indented objects one after another. Each object in them becomes a row, the Line column counts records instead of lines, and an item of the array that is not an object counts as bad. Objects that sit deeper, such as in <code>{"items": [...]}</code>, are not taken out.</p>
+<p>Not supported: the binary protobuf form of OTLP, and compression other than gzip.</p>
 
 <h2>Roles</h2>
 <p>tracesift looks for nine roles. None is required: without a duration there is no latency chart, without a trace id there is no trace view, and the rest still works.</p>
@@ -117,7 +133,7 @@
 <p>A line that reports a duration is taken to have been written when the work finished, so its span starts one duration earlier. If the time field has "start" in its name, or there is an end time field, the time is taken as the start instead. You can switch this under Fields with "Time is when work".</p>
 
 <h2 id="otlp">OTLP JSON files</h2>
-<p>The OpenTelemetry Collector's file exporter, and tools like it, write one batch per line: an object with <code>resourceSpans</code> or <code>resourceLogs</code>. Such a line is unpacked, and every span or log record in it becomes a row with plain fields:</p>
+<p>The OpenTelemetry Collector's file exporter, and tools like it, write one batch per line: an object with <code>resourceSpans</code>, <code>resourceLogs</code> or <code>resourceMetrics</code>. Such a line is unpacked, and every span, log record or metric data point in it becomes a row with plain fields:</p>
 <div class="wide"><table>
 <thead><tr><th>Row field</th><th>Comes from</th></tr></thead>
 <tbody>
@@ -134,8 +150,11 @@
 <tr><th>Logs: <code>timeUnixNano</code></th><td>The record's time, or the observed time when it has none.</td></tr>
 <tr><th>Logs: <code>severityText</code>, <code>severityNumber</code></th><td>As written.</td></tr>
 <tr><th>Logs: <code>body</code></th><td>The message. A body that is not text is written as JSON.</td></tr>
+<tr><th>Metrics: <code>name</code>, <code>metric</code>, <code>unit</code></th><td>The metric's name, its kind (<code>gauge</code>, <code>sum</code>, <code>histogram</code>, <code>exponential histogram</code> or <code>summary</code>) and its unit.</td></tr>
+<tr><th>Metrics: <code>value</code></th><td>The number of a gauge or sum.</td></tr>
+<tr><th>Metrics: <code>count</code>, <code>sum</code>, <code>min</code>, <code>max</code>, <code>bounds</code>, <code>buckets</code>, <code>quantiles</code></th><td>What a histogram or summary holds. Example traces attached to a point are left out.</td></tr>
 </tbody></table></div>
-<p>Both the camelCase names of the OTLP JSON encoding and snake_case names are read, and so is the older <code>instrumentationLibrarySpans</code> grouping. Every row of a batch shows the batch's line number, and the line panel says which record it is. Search, columns and top values use the row fields: <code>attributes.http.status_code&gt;=500</code>. Ordinary lines and batch lines can be mixed in one file. Metric batches (<code>resourceMetrics</code>), the protobuf form, and batches with nothing in them are not unpacked; the last two kinds of line stay as they are.</p>
+<p>Both the camelCase names of the OTLP JSON encoding and snake_case names are read, and so is the older <code>instrumentationLibrarySpans</code> grouping. Every row of a batch shows the batch's line number, and the line panel says which record it is. Search, columns and top values use the row fields: <code>attributes.http.status_code&gt;=500</code>. Ordinary lines and batch lines can be mixed in one file. The protobuf form is not read. A batch with nothing in it stays as it is.</p>
 
 <h2>Loggers checked by the tests</h2>
 <div class="wide"><table>
@@ -145,13 +164,14 @@
 <tr><th>winston</th><td class="names"><code>timestamp</code> with or without a zone, <code>level</code>, <code>message</code>.</td></tr>
 <tr><th>structlog, Python JSON logs</th><td><code>event</code>, <code>timestamp</code>, <code>level</code>, <code>levelname</code>, <code>levelno</code>, durations in seconds such as <code>duration_s</code>.</td></tr>
 <tr><th>OpenTelemetry-style records</th><td><code>traceId</code>, <code>spanId</code>, <code>parentSpanId</code>, <code>severityNumber</code>, <code>timeUnixNano</code>, <code>body.stringValue</code>, and spans with <code>start_time</code> and <code>end_time</code>.</td></tr>
-<tr><th>OTLP JSON batches</th><td>Span and log batches, one per line, as described above.</td></tr>
+<tr><th>OTLP JSON batches</th><td>Span, log and metric batches, one per line, as described above.</td></tr>
 <tr><th>Elastic-style keys</th><td>Keys with dots or an at sign, such as <code>@timestamp</code>, <code>log.level</code> and <code>trace.id</code>, flat or nested.</td></tr>
 </tbody></table></div>
 
 <h2>What an export contains</h2>
-<p><b>Export lines</b> writes the lines the filters left, in file order, with the same bytes they had in the file, each ended by a line feed (a carriage return at the end of a line is dropped). Bad lines are included when they are in the selection. The result opens in tracesift again.</p>
-<p>With several files open, the export is one file with the selected lines of all of them. A row that is one record of an OTLP batch is written as a line of its own, in its unpacked form, not as the batch it came from.</p>
+<p><b>Export lines</b> writes the lines the filters left, in the order of the table, with the same bytes they had in the file, each ended by a line feed (a carriage return at the end of a line is dropped). Bad lines are included when they are in the selection. The result opens in tracesift again.</p>
+<p>With several files open, the export is one file with the selected lines of all of them. A row that is one record of an OTLP batch is written as a line of its own, in its unpacked form, not as the batch it came from. A record of an indented file is put on one line: its line breaks become spaces.</p>
+<p><b>Export CSV</b> writes the columns of the table: file (when several are open), line, time in UTC, level, duration in milliseconds, trace, your extra columns and the message. A text cell that a spreadsheet would run as a formula gets an apostrophe in front.</p>
 </main>
 <footer>tracesift is open source under the MIT licence. These pages describe version 0.1.</footer>
 </body>

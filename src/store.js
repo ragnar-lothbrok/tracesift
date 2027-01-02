@@ -62,6 +62,18 @@ export class Store {
     for (let k = 0; k < records.length; k++) this.#addRow(offset, length, records[k], k + 1);
   }
 
+  // Forgets the last line, which may have been read before it was complete.
+  dropLastLine() {
+    const at = this.offset[this.count - 1];
+    if (this.part?.[this.count - 1]) { this.batchRow.pop(); this.batchExtra.pop(); }
+    while (this.count && this.offset[this.count - 1] === at) {
+      const i = --this.count;
+      if (this.flag[i]) this.bad--; else if (Number.isNaN(this.time[i])) this.noTime--;
+      this.flag[i] = this.level[i] = this.trace[i] = 0;
+      if (this.part) this.part[i] = 0;
+    }
+  }
+
   get extraRows() {
     return this.batchExtra.length ? this.batchExtra[this.batchExtra.length - 1] : 0;
   }

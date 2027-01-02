@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { tables, readBlock } from '../tools/docs-tables.mjs';
 import { BYTES_PER_LINE, BYTES_PER_RECORD } from '../src/store.js';
+import { pages as diagrams, svg, drawio } from '../tools/diagrams.mjs';
 import { MAX_DISTINCT } from '../src/values.js';
 import { MAX_COLUMNS } from '../src/view.js';
 import { MAX_CELL } from '../src/rows.js';
@@ -43,6 +44,25 @@ test('the page has the controls the docs name', () => {
   assert.match(page, /<input type="file"[^>]*\bmultiple\b/);
 });
 
+test('the diagrams are up to date and only name files that exist', () => {
+  assert.equal(read('tracesift.drawio'), drawio(), 'run npm run diagrams');
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  for (const p of diagrams) {
+    assert.equal(read(p.file), svg(p), 'run npm run diagrams');
+    assert.ok(readme.includes(`docs/${p.file}`) && read('how-it-works.html').includes(`src="${p.file}"`), p.file);
+    for (const [path] of JSON.stringify(p.boxes).matchAll(/(src|tools)\/[\w.]+/g)) assert.ok(existsSync(new URL(`../${path}`, import.meta.url)), path);
+  }
+});
+
+test('the guide and the README only name controls the page has', () => {
+  const source = ['index.html', 'src/main.js'].map((f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8')).join('\n');
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  const steps = readme.slice(readme.indexOf('## How to use it'), readme.indexOf('## Architecture and design'));
+  const named = [...[...read('guide.html').matchAll(/<b>(.*?)<\/b>/g)].map((m) => m[1]), ...[...steps.matchAll(/\*\*([^*]+)\*\*/g)].map((m) => m[1]).filter((t) => !t.endsWith('.'))];
+  assert.ok(named.length > 25);
+  for (const name of named) assert.ok(source.includes(name), name);
+});
+
 test('every search example in the docs does what the page says', () => {
   const line = JSON.stringify({ time: '2026-01-15T10:07:26.840Z', level: 'error', service: 'payment', msg: 'charge card failed: upstream timeout', status: 502, path: '/api/checkout', user: { id: 42 }, durationMs: 1140.5 });
   const rows = [...read('search.html').matchAll(/<tr data-matches="(yes|no)"><td><code>(.*?)<\/code>/g)];
@@ -59,14 +79,14 @@ test('docs pages load nothing from outside and every local link exists', () => {
     assert.doesNotMatch(html, /<script|<iframe|@import|url\(\s*['"]?http/i, page);
     for (const [, , target] of html.matchAll(/\s(href|src)="([^"]*)"/g)) {
       if (target.startsWith('https://')) {
-        assert.match(target, /^https:\/\/(github\.com\/(ragnar-lothbrok\/tracesift|hancengiz\/jsonlviz|rukpet\/log2trace)|ragnar-lothbrok\.github\.io\/tracesift\/)/, `${page}: ${target}`);
-        assert.doesNotMatch(html, new RegExp(`<(link|img)[^>]*"${target}"`), `${page} loads ${target}`);
+        assert.match(target, /^https:\/\/(github\.com\/(ragnar-lothbrok\/tracesift|hancengiz\/jsonlviz|rukpet\/log2trace)|ragnar-lothbrok\.github\.io\/tracesift\/|app\.diagrams\.net\/)/, `${page}: ${target}`);
+        assert.doesNotMatch(html.replace(/<link rel="canonical"[^>]*>/, ''), new RegExp(`<(link|img)[^>]*"${target}"`), `${page} loads ${target}`);
       } else if (target !== '../' && !target.startsWith('#')) {
         assert.ok(existsSync(new URL(target.split('#')[0], docs)), `${page}: ${target} is missing`);
       }
     }
   }
-  assert.doesNotMatch(read('docs.css'), /@import|url\(/);
+  for (const f of ['docs.css', '../theme.css', '../style.css']) assert.doesNotMatch(read(f), /@import|url\(/, f);
 });
 
 test('the README and the docs site give the same steps to run it locally', () => {

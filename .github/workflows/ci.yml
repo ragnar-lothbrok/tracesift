@@ -17,8 +17,17 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
       - run: npm test
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm run test:browser
   pages:
-    needs: test
+    needs: [test, browser]
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
@@ -31,7 +40,7 @@ jobs:
       group: pages
     steps:
       - uses: actions/checkout@v4
-      - run: mkdir _site && cp -r index.html style.css icon.svg src docs _site/
+      - run: mkdir _site && cp -r index.html style.css theme.css icon.svg robots.txt sitemap.xml src docs _site/
       - uses: actions/upload-pages-artifact@v3
       - id: deploy
         uses: actions/deploy-pages@v4

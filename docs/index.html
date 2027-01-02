@@ -4,40 +4,57 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
-<meta name="description" content="What tracesift does, who it is for, and how its parts fit together.">
-<title>tracesift: explore large JSON log files in the browser</title>
+<meta name="description" content="What tracesift does, who it is for and how to run it locally: a free, open source viewer for large JSON log files that works without uploads.">
+<title>JSON log explorer documentation - tracesift</title>
+<link rel="canonical" href="https://ragnar-lothbrok.github.io/tracesift/docs/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="tracesift">
+<meta property="og:title" content="JSON log explorer documentation - tracesift">
+<meta property="og:description" content="What tracesift does, who it is for and how to run it locally: a free, open source viewer for large JSON log files that works without uploads.">
+<meta property="og:url" content="https://ragnar-lothbrok.github.io/tracesift/docs/">
+<meta property="og:image" content="https://ragnar-lothbrok.github.io/tracesift/docs/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="tracesift with a made-up log open: matching lines lie as gold grains along a strip that stands for the whole file.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="JSON log explorer documentation - tracesift">
+<meta name="twitter:description" content="What tracesift does, who it is for and how to run it locally: a free, open source viewer for large JSON log files that works without uploads.">
+<meta name="twitter:image" content="https://ragnar-lothbrok.github.io/tracesift/docs/preview.png">
 <link rel="icon" href="../icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../theme.css">
 <link rel="stylesheet" href="docs.css">
 </head>
 <body>
 <header><div>
-<strong><a href="index.html">tracesift</a></strong>
-<nav aria-label="Documentation"><a href="index.html" aria-current="page">Overview</a><a href="index.html#run-it-locally">Run it locally</a><a href="formats.html">Log formats</a><a href="search.html">Searching</a><a href="how-it-works.html">How it works</a><a href="https://github.com/ragnar-lothbrok/tracesift">Source</a></nav>
+<strong><a href="index.html"><img src="../icon.svg" width="26" height="26" alt="">tracesift</a></strong>
+<nav aria-label="Documentation"><a href="index.html" aria-current="page">Overview</a><a href="guide.html">How to use it</a><a href="index.html#run-it-locally">Run it locally</a><a href="formats.html">Log formats</a><a href="search.html">Searching</a><a href="how-it-works.html">How it works</a><a href="https://github.com/ragnar-lothbrok/tracesift">Source</a></nav>
 <a class="button" href="../">Open the app</a>
 </div></header>
 <main>
 <h1>Explore large JSON log files in the browser</h1>
-<p class="lead">tracesift opens a log file of a gigabyte or more, lets you filter it, shows when errors happened and how slow things were, and follows one request through its trace. The file stays on your computer.</p>
-<p><a class="button" href="../">Open the app</a> &nbsp; Press "Try the sample" there to look around with made-up data.</p>
-<img src="screenshot.png" width="1920" height="1200" alt="The sample file open in tracesift: a search box and level buttons, a chart of errors over time, a latency histogram with p50, p95 and p99 marked, and the table of log lines.">
+<p class="lead">tracesift opens a log file, even one of a gigabyte, lets you filter it, shows when errors happened and how slow things were, and follows one request through its trace. The file stays on your computer.</p>
+<p><a class="button" href="../">Open the app</a> &nbsp; It opens with a made-up log already being searched, so you can look around first.</p>
+<img src="screenshot.png" width="1920" height="1200" alt="The sample file open in tracesift: a search box, level buttons and the river with gold grains where the matching lines are, a chart of errors over time, a latency histogram with p50, p95 and p99 marked, and the table of log lines.">
 
 <h2>Who it is for</h2>
 <p>Developers and people on call who have been handed a log file and a question, such as "what went wrong around ten o'clock?" or "why was checkout slow?". It suits files that are too big for a text editor, and logs you may not paste into an online tool, because nothing is uploaded and there is nothing to install.</p>
-<p>It is not a log platform. It does not collect logs, keep them, or watch a file as it grows.</p>
+<p>It is not a log platform. It does not collect logs or keep them. It can follow one file as it grows while the page is open.</p>
 
 <h2>What it does</h2>
 <ul class="cards">
-<li><b>Opens big files</b>Reads <code>.jsonl</code> and <code>.ndjson</code>, plain or gzipped, as a stream. A 1 GB file opened in under six seconds on the test machine.</li>
+<li><b>Opens big files</b>Reads <code>.jsonl</code>, <code>.ndjson</code> and JSON arrays, plain or gzipped, as a stream. A 1 GB file opened in under six seconds on the test machine.</li>
 <li><b>Finds the fields for you</b>Recognises time, level, message, trace id, span id and duration from common loggers. You can correct any of them.</li>
 <li><b>Filters</b>Search the text, test a field with <code>status&gt;=500</code>, switch levels off, or click and drag on a chart.</li>
+<li><b>The river</b>A strip that stands for the whole file. The lines you keep lie on it as gold grains, where they sit in the file. Click it to go there.</li>
 <li><b>Errors over time</b>A chart of error and fatal lines, so a burst stands out. Click a bar to see its lines.</li>
 <li><b>Latency</b>A histogram with exact p50, p95 and p99 for whatever the filters have left.</li>
 <li><b>Traces</b>All lines of one trace id together, with a waterfall when the lines carry timings. A list ranks traces by errors, duration or size.</li>
 <li><b>Bad lines are kept</b>Lines that are not valid JSON are counted and listed with the reason, never dropped quietly.</li>
-<li><b>Export</b>Save the filtered lines as a new <code>.jsonl</code> file.</li>
+<li><b>Export</b>Save the filtered lines as a new <code>.jsonl</code> file, or the table as CSV.</li>
 <li><b>Columns and top values</b>Add any field as a column, or count its most common values and click one to filter.</li>
-<li><b>Several files</b>Open rotated logs together as one set of lines, plain and gzipped mixed.</li>
-<li><b>OTLP files</b>Lines that hold a batch of spans or log records are unpacked into one row each.</li>
+<li><b>Several files</b>Open rotated logs together as one set of lines, plain and gzipped mixed. Sort them by time or pick one.</li>
+<li><b>Follow a file</b>See new lines as they are written, with your search still in force. Chrome and Edge only.</li>
+<li><b>OTLP files</b>Lines that hold a batch of spans, log records or metrics are unpacked into one row each.</li>
 <li><b>View links</b>Copy a link with the search, filters and columns for a colleague who has the same file.</li>
 </ul>
 
@@ -61,7 +78,7 @@
 cd tracesift</code></pre></li>
 <li>Start the local server. It prints <code>tracesift is at http://localhost:4725/</code> and keeps running.
 <pre><code>npm start</code></pre></li>
-<li>Open <code>http://localhost:4725/</code> in the browser and press <b>Try the sample</b>. You should see two charts and a table of 11,105 lines. There is no sign-in. These pages are at <code>http://localhost:4725/docs/</code>.</li>
+<li>Open <code>http://localhost:4725/</code> in the browser and press <b>Try the sample</b>. You should see the river, two charts and a table of 11,105 lines. There is no sign-in. These pages are at <code>http://localhost:4725/docs/</code>.</li>
 </ol>
 <p>If port 4725 is taken, pick another one. The server prints the address it is using.</p>
 <pre><code>npm start -- 4780</code></pre>
@@ -71,10 +88,11 @@ cd tracesift</code></pre></li>
 
 <h2>Read next</h2>
 <ul>
+<li><a href="guide.html">How to use it</a>: from a log file to an answer, step by step.</li>
 <li><a href="formats.html">Log formats</a>: what a file must look like, which field names are recognised, and how times, levels and durations are read.</li>
 <li><a href="search.html">Searching</a>: the search box, with examples.</li>
 <li><a href="how-it-works.html">How it works</a>: the index, gzip, privacy, performance, limits and the scripts in the repository.</li>
-<li><a href="https://github.com/ragnar-lothbrok/tracesift#architecture-and-design">Architecture and design</a>: diagrams of the parts, the main flows and the data model, in the README.</li>
+<li><a href="https://github.com/ragnar-lothbrok/tracesift#architecture-and-design">Architecture and design</a>: the main flows and the data model, in the README.</li>
 <li><a href="https://github.com/ragnar-lothbrok/tracesift/blob/main/CONTRIBUTING.md">Contributing</a>: how to run the tests and propose a change.</li>
 </ul>
 </main>

@@ -4,20 +4,35 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
-<meta name="description" content="How the tracesift search box works, with examples.">
-<title>Searching - tracesift</title>
+<meta name="description" content="How to search JSON logs by word, phrase or field value, with examples such as status&gt;=500, and what each one keeps or leaves out of the result.">
+<title>Search JSON logs by text and field - tracesift</title>
+<link rel="canonical" href="https://ragnar-lothbrok.github.io/tracesift/docs/search.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="tracesift">
+<meta property="og:title" content="Search JSON logs by text and field - tracesift">
+<meta property="og:description" content="How to search JSON logs by word, phrase or field value, with examples such as status&gt;=500, and what each one keeps or leaves out of the result.">
+<meta property="og:url" content="https://ragnar-lothbrok.github.io/tracesift/docs/search.html">
+<meta property="og:image" content="https://ragnar-lothbrok.github.io/tracesift/docs/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="tracesift with a made-up log open: matching lines lie as gold grains along a strip that stands for the whole file.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Search JSON logs by text and field - tracesift">
+<meta name="twitter:description" content="How to search JSON logs by word, phrase or field value, with examples such as status&gt;=500, and what each one keeps or leaves out of the result.">
+<meta name="twitter:image" content="https://ragnar-lothbrok.github.io/tracesift/docs/preview.png">
 <link rel="icon" href="../icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../theme.css">
 <link rel="stylesheet" href="docs.css">
 </head>
 <body>
 <header><div>
-<strong><a href="index.html">tracesift</a></strong>
-<nav aria-label="Documentation"><a href="index.html">Overview</a><a href="index.html#run-it-locally">Run it locally</a><a href="formats.html">Log formats</a><a href="search.html" aria-current="page">Searching</a><a href="how-it-works.html">How it works</a><a href="https://github.com/ragnar-lothbrok/tracesift">Source</a></nav>
+<strong><a href="index.html"><img src="../icon.svg" width="26" height="26" alt="">tracesift</a></strong>
+<nav aria-label="Documentation"><a href="index.html">Overview</a><a href="guide.html">How to use it</a><a href="index.html#run-it-locally">Run it locally</a><a href="formats.html">Log formats</a><a href="search.html" aria-current="page">Searching</a><a href="how-it-works.html">How it works</a><a href="https://github.com/ragnar-lothbrok/tracesift">Source</a></nav>
 <a class="button" href="../">Open the app</a>
 </div></header>
 <main>
 <h1>Searching</h1>
-<p class="lead">The search box takes plain words and field tests, in any mix. Every term must hold for a line to be kept.</p>
+<p class="lead">The search box takes plain words and field tests, in any mix. Every term must hold for a line to be kept, unless <code>OR</code> stands between them.</p>
 
 <h2>Examples</h2>
 <p>Each example is tried against this one line. The project's tests run these same examples, so the table cannot fall out of step with the app.</p>
@@ -38,11 +53,15 @@
 <tr data-matches="yes"><td><code>status==&quot;502&quot;</code></td><td>yes</td><td>The form the top values panel writes. A number is compared as its text.</td></tr>
 <tr data-matches="yes"><td><code>path~checkout</code></td><td>yes</td><td>The field contains the text.</td></tr>
 <tr data-matches="yes"><td><code>user.id=42</code></td><td>yes</td><td>A field inside an object, or a key with a dot in its name.</td></tr>
-<tr data-matches="yes"><td><code>durationMs&gt;1000 service=payment</code></td><td>yes</td><td>Both terms hold. Terms are always combined with "and".</td></tr>
+<tr data-matches="yes"><td><code>durationMs&gt;1000 service=payment</code></td><td>yes</td><td>Both terms hold. Terms side by side are combined with "and".</td></tr>
 <tr data-matches="no"><td><code>-timeout</code></td><td>no</td><td>A leading minus turns a term around: lines that do not contain "timeout".</td></tr>
 <tr data-matches="yes"><td><code>-status=200</code></td><td>yes</td><td>Lines whose status is not 200.</td></tr>
 <tr data-matches="yes"><td><code>time&gt;=2026-01-15T10:00</code></td><td>yes</td><td>Values that are not numbers are compared as text, which works for ISO times.</td></tr>
 <tr data-matches="yes"><td><code>msg~&quot;card failed&quot;</code></td><td>yes</td><td>Quotes let a field value contain spaces.</td></tr>
+<tr data-matches="yes"><td><code>refund OR timeout</code></td><td>yes</td><td>One of the two is enough. <code>OR</code> is written in capitals.</td></tr>
+<tr data-matches="no"><td><code>status=200 OR timeout service=cart</code></td><td>no</td><td>Each side is a whole search: status 200, or "timeout" together with the service cart.</td></tr>
+<tr data-matches="yes"><td><code>re:&quot;time.?out&quot;</code></td><td>yes</td><td>A regular expression, tried on the raw line in any case.</td></tr>
+<tr data-matches="yes"><td><code>path=~^/api/</code></td><td>yes</td><td>A regular expression, tried on one field.</td></tr>
 <tr data-matches="no"><td><code>region=eu</code></td><td>no</td><td>A line without the field never equals a value.</td></tr>
 </tbody></table></div>
 
@@ -58,20 +77,27 @@
 <tr><th><code>==</code></th><td>Is exactly this text, capitals included. A number or true/false is compared as written, and <code>==null</code> finds a null.</td></tr>
 <tr><th><code>!=</code></th><td>Does not equal, or the field is missing.</td></tr>
 <tr><th><code>~</code></th><td>Contains the text, in any case.</td></tr>
+<tr><th><code>=~</code></th><td>Matches the regular expression, in any case. Use <code>^</code> and <code>$</code> for the start and end of the field.</td></tr>
 <tr><th><code>&gt;</code> <code>&gt;=</code> <code>&lt;</code> <code>&lt;=</code></th><td>Compared as numbers when the value you typed is a number, otherwise as text. Missing fields never match.</td></tr>
 </tbody></table></div>
 <p>A name with dots, such as <code>user.id</code>, is tried first as a single key and then as a path into nested objects. With more dots, every way of reading them is tried, so <code>attributes.http.status_code</code> finds the key <code>http.status_code</code> inside <code>attributes</code>. Field tests never match a bad line, because a bad line has no fields. Words do.</p>
+<h3>Patterns</h3>
+<p><code>re:</code> in front of a word or a phrase in double quotes makes it a JavaScript regular expression, looked for in the raw line. A pattern that is not complete, such as an open bracket, is reported under the box. A slow pattern on a big file can be stopped only between lines.</p>
+<h3>Or</h3>
+<p><code>OR</code> in capitals separates alternatives, and everything on one side of it belongs together. There are no brackets. To look for the word itself, write <code>"OR"</code>.</p>
 <h3>Not</h3>
 <p>A minus in front of a word, a phrase or a field test keeps the lines where it does not hold.</p>
 
 <h2>Other ways to filter</h2>
 <ul>
-<li><b>Level buttons</b>: click to hide or show a level. Double-click to show only that level.</li>
+<li><b>Level buttons</b>: click to hide or show a level. Double-click to show only that level. Bad lines have no level, so they are left out while any level is hidden.</li>
 <li><b>Error chart</b>: click a bar, or drag across several, to keep that time range.</li>
+<li><b>Type a time range</b>, under the error chart: exact times, in UTC or local time, whichever the page shows.</li>
+<li><b>All files</b>, with several files open: keep the lines of one of them.</li>
 <li><b>Latency chart</b>: click a bar, or drag, to keep that range of durations.</li>
 <li><b>Bad lines button</b>: show only the lines that could not be read.</li>
 <li><b>Filter to this trace</b>, in the trace view: keep only the lines of one trace.</li>
-<li><b>Top values</b>: type a field name in the box under the charts and press Top values, or click the name of a column you added. The panel counts that field's values in the lines the filters left and shows the 50 most common. <b>Only</b> keeps the lines with that value and <b>Hide</b> removes them, by adding a test with <code>==</code> to the search box. Counting stops at 50,000 different values, and the panel says so.</li>
+<li><b>Top values</b>: type a field name in the box under the charts and press Top values, or click the name of a column you added. The panel counts that field's values in the lines the filters left and shows the 50 most common. <b>Only</b> keeps the lines with that value and <b>Hide</b> removes them, by adding a test with <code>==</code> to the search box, to each side when there is an <code>OR</code>. Counting stops at 50,000 different values, and the panel says so.</li>
 </ul>
 <p>All of these combine with the search box. Active chart and trace filters appear as chips under the box; click a chip to remove it. The charts, the percentiles and the Traces tab always describe the lines that are left.</p>
 
@@ -79,7 +105,7 @@
 <p>Type a field name in the box under the charts and press <b>Add column</b> to show that field in the table. Nested fields are written with dots. Up to 8 extra columns fit. A line without the field shows an empty cell, and values are cut at 400 characters. The ✕ beside a column's name removes it.</p>
 
 <h2>Link to a view</h2>
-<p><b>Copy link to this view</b> copies a link holding the search box, the level, time, duration and trace filters, the extra columns and the field choices. Nothing from the file is in it, apart from whatever you typed in the search. Whoever opens the link is asked to open the file, and then sees the same view; if the link names other fields than the page guessed, the file is read once more with them. The view sits after the <code>#</code> of the address, a part browsers never send to a server. The link is made only when you press the button: the address bar is not changed as you type. A link that is cut off or altered is ignored with a message.</p>
+<p><b>Copy link to this view</b> copies a link holding the search box, the level, time, duration and trace filters, the extra columns, the order and the field choices. Of the file it holds only the size and the number of lines, so that the page can say when another file was opened, and whatever you typed in the search. Which of several files you picked is not in it. Whoever opens the link is asked to open the file, and then sees the same view; if the link names other fields than the page guessed, the file is read once more with them. The view sits after the <code>#</code> of the address, a part browsers never send to a server. The link is made only when you press the button: the address bar is not changed as you type. A link that is cut off or altered is ignored with a message.</p>
 
 <h2>Speed</h2>
 <p>Level, time, duration and trace filters are answered from the index and are close to instant. A word or field test has to read the file again, which took 3 to 4 seconds for a 1 GB file on the test machine. For files over 50 MB the search starts when you press Enter, and a Stop button appears while it runs.</p>

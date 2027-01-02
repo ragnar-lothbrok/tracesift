@@ -1,7 +1,8 @@
 // Unpacks OTLP JSON batches. A line written by an OpenTelemetry file exporter
-// holds a whole batch, {"resourceSpans":[...]} or {"resourceLogs":[...]}. Each
-// span or log record in it becomes one flat record, so the rest of the app can
-// treat it like an ordinary log line.
+// holds a whole batch, {"resourceSpans":[...]}, {"resourceLogs":[...]} or
+// {"resourceMetrics":[...]}. Each span, log record or metric data point in it
+// becomes one flat record, so the rest of the app can treat it like an ordinary
+// log line.
 
 const pick = (o, ...names) => {
   for (const n of names) if (o[n] !== undefined && o[n] !== null) return o[n];
@@ -92,6 +93,42 @@ function logRecord(r, service, scope, resource) {
   });
 }
 
+// One record for each data point of a metric. A gauge or a sum has a value; the
+// other kinds have a count, a sum and their buckets or quantiles.
+const METRICS = { gauge: 'gauge', sum: 'sum', histogram: 'histogram', exponentialHistogram: 'exponential histogram', exponential_histogram: 'exponential histogram', summary: 'summary' };
+const number = (v) => (v === undefined ? undefined : plainValue({ intValue: v }));
+const counts = (v) => (Array.isArray(v) && v.length ? v.map(Number) : undefined);
+function* metricPoints(m, service, scope, resource) {
+  for (const key in METRICS) {
+    for (const p of list(pick(isObject(m[key]) ? m[key] : {}, 'dataPoints', 'data_points'))) {
+      if (!isObject(p)) continue;
+      const quantiles = list(pick(p, 'quantileValues', 'quantile_values')).filter(isObject).map((q) => ({ quantile: q.quantile ?? 0, value: q.value ?? 0 }));
+      yield compact({
+        timeUnixNano: pick(p, 'timeUnixNano', 'time_unix_nano'),
+        service,
+        name: m.name,
+        metric: METRICS[key],
+        value: pick(p, 'asDouble', 'as_double') ?? number(pick(p, 'asInt', 'as_int')),
+        unit: m.unit,
+        count: number(p.count),
+        sum: p.sum,
+        min: p.min,
+        max: p.max,
+        bounds: counts(pick(p, 'explicitBounds', 'explicit_bounds')),
+        buckets: counts(pick(p, 'bucketCounts', 'bucket_counts')),
+        scale: p.scale,
+        zeroCount: number(pick(p, 'zeroCount', 'zero_count')),
+        positive: p.positive,
+        negative: p.negative,
+        quantiles: quantiles.length ? quantiles : undefined,
+        scope,
+        attributes: attributes(p.attributes),
+        resource,
+      });
+    }
+  }
+}
+
 const nonZero = (t) => (t === undefined || Number(t) === 0 ? undefined : t);
 // The number, whether it was written as 17 or as "SEVERITY_NUMBER_ERROR".
 const SEVERITY = { TRACE: 1, DEBUG: 5, INFO: 9, WARN: 13, ERROR: 17, FATAL: 21 };
@@ -102,10 +139,10 @@ function severity(v) {
 }
 
 // The records in one parsed line, or null when the line is not an OTLP batch
-// of spans or logs. An empty batch is null too, so it stays a visible line.
+// of spans, logs or metrics. An empty batch is null too, so it stays a visible line.
 export function otlpRecords(obj) {
-  const spans = pick(obj, 'resourceSpans', 'resource_spans'), logs = pick(obj, 'resourceLogs', 'resource_logs');
-  if (!Array.isArray(spans) && !Array.isArray(logs)) return null;
+  const spans = pick(obj, 'resourceSpans', 'resource_spans'), logs = pick(obj, 'resourceLogs', 'resource_logs'), metrics = pick(obj, 'resourceMetrics', 'resource_metrics');
+  if (![spans, logs, metrics].some(Array.isArray)) return null;
   const out = [];
   const walk = (groups, scopeKeys, itemKeys, make) => {
     for (const group of list(groups)) {
@@ -115,11 +152,12 @@ export function otlpRecords(obj) {
       for (const scoped of list(pick(group, ...scopeKeys))) {
         if (!isObject(scoped)) continue;
         const scope = pick(scoped, 'scope', 'instrumentationLibrary', 'instrumentation_library')?.name;
-        for (const item of list(pick(scoped, ...itemKeys))) if (isObject(item)) out.push(make(item, service, scope, resource));
+        for (const item of list(pick(scoped, ...itemKeys))) if (isObject(item)) for (const r of make(item, service, scope, resource)) out.push(r);
       }
     }
   };
-  walk(spans, ['scopeSpans', 'scope_spans', 'instrumentationLibrarySpans', 'instrumentation_library_spans'], ['spans'], span);
-  walk(logs, ['scopeLogs', 'scope_logs', 'instrumentationLibraryLogs', 'instrumentation_library_logs'], ['logRecords', 'log_records', 'logs'], logRecord);
+  walk(spans, ['scopeSpans', 'scope_spans', 'instrumentationLibrarySpans', 'instrumentation_library_spans'], ['spans'], (...of) => [span(...of)]);
+  walk(logs, ['scopeLogs', 'scope_logs', 'instrumentationLibraryLogs', 'instrumentation_library_logs'], ['logRecords', 'log_records', 'logs'], (...of) => [logRecord(...of)]);
+  walk(metrics, ['scopeMetrics', 'scope_metrics', 'instrumentationLibraryMetrics', 'instrumentation_library_metrics'], ['metrics'], metricPoints);
   return out.length ? out : null;
 }

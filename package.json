@@ -2,7 +2,8 @@
   "name": "tracesift",
   "version": "0.1.0",
   "private": true,
-  "description": "Explore very large JSON log files in the browser: filters, error and latency charts, and a trace waterfall.",
+  "description": "JSON log viewer for large files that runs in the browser. Search and filter JSONL and NDJSON logs, chart errors and latency, and follow a trace, without uploading anything.",
+  "keywords": ["json log viewer", "log viewer", "log analysis", "jsonl", "ndjson", "json lines", "large files", "opentelemetry", "otlp", "distributed tracing", "trace viewer", "latency", "observability", "browser", "privacy"],
   "type": "module",
   "license": "MIT",
   "author": "Raghunandan Gupta",
@@ -11,8 +12,11 @@
   "engines": { "node": ">=20" },
   "scripts": {
     "test": "node --test test/*.test.js",
+    "test:browser": "node --test test/browser/*.test.js",
     "start": "node tools/serve.mjs",
     "generate": "node tools/generate.mjs",
+    "diagrams": "node tools/diagrams.mjs",
+    "screenshots": "node tools/screenshots.mjs",
     "bench": "node tools/bench.mjs"
   }
 }

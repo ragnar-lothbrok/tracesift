@@ -1,6 +1,7 @@
 // A view is the search, the filters, the columns and the field choices,
 // carried after the # of a link to this page. A browser never sends that part
-// of an address to a server. Nothing about the file itself is in it.
+// of an address to a server. Of the file itself only its size and number of
+// lines are in it, to notice when another file is opened with the link.
 
 import { ROLES, LEVELS } from './fields.js';
 
@@ -11,7 +12,7 @@ const UNITS = ['ns', 'us', 'ms', 's'];
 const text = (v, max) => typeof v === 'string' && v.length <= max;
 const range = (v) => Array.isArray(v) && v.length >= 2 && Number.isFinite(v[0]) && Number.isFinite(v[1]) && v[0] <= v[1];
 
-export function encodeView({ query, filters, columns, mapping }) {
+export function encodeView({ query, filters, columns, mapping, sort, file }) {
   const view = { v: 1 };
   if (query) view.q = query;
   const hidden = LEVELS.filter((_, i) => !filters.levels[i]);
@@ -24,6 +25,8 @@ export function encodeView({ query, filters, columns, mapping }) {
   view.fields = Object.fromEntries(ROLES.filter((r) => mapping[r]).map((r) => [r, mapping[r]]));
   view.unit = mapping.unit;
   view.timeIs = mapping.timeIs;
+  if (sort && sort.by !== 'line') view.sort = [sort.by, !!sort.desc];
+  if (file) view.file = [file.bytes, file.lines];
   return PREFIX + encodeURIComponent(JSON.stringify(view));
 }
 
@@ -53,7 +56,12 @@ export function decodeView(input) {
   if (!UNITS.includes(view.unit)) throw bad('duration unit');
   if (view.timeIs !== 'start' && view.timeIs !== 'end') throw bad('time setting');
 
+  if (view.sort !== undefined && !(Array.isArray(view.sort) && ['time', 'duration'].includes(view.sort[0]) && typeof view.sort[1] === 'boolean')) throw bad('order');
+  if (view.file !== undefined && !(Array.isArray(view.file) && view.file.length === 2 && view.file.every((n) => Number.isSafeInteger(n) && n >= 0))) throw bad('file size');
+
   return {
+    sort: view.sort ? { by: view.sort[0], desc: view.sort[1] } : { by: 'line', desc: false },
+    file: view.file ? { bytes: view.file[0], lines: view.file[1] } : null,
     query: view.q ?? '',
     filters: {
       levels: LEVELS.map((l) => !hide.includes(l)),

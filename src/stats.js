@@ -80,6 +80,39 @@ export function errorsOverTime(store, sel, target = 60) {
   return { step, min, max, errors: all, buckets: Array.from(total, (c, b) => ({ from: start + b * step, to: start + (b + 1) * step, total: c, errors: errors[b] })) };
 }
 
+// The rows in another order: by time or duration, either way round. Rows without
+// the value go last, and equal ones keep their order in the file.
+export function inOrder(store, sel, { by, desc }) {
+  if (by !== 'time' && by !== 'duration') return null;
+  const key = store[by], rows = sel ? sel.slice() : Uint32Array.from({ length: store.count }, (_, i) => i);
+  const way = desc ? -1 : 1;
+  const compare = (a, b) => {
+    const x = key[a], y = key[b], nx = x !== x, ny = y !== y;
+    if (nx || ny) return nx - ny || a - b;
+    return (x < y ? -way : x > y ? way : 0) || a - b;
+  };
+  // Most logs are in time order already; finding that out is much quicker.
+  for (let k = 1; k < rows.length; k++) if (compare(rows[k - 1], rows[k]) > 0) return rows.sort(compare);
+  return rows;
+}
+
+// How many selected lines fall in each of up to `bins` equal parts of the file.
+export function positions(store, sel, bins = 240) {
+  if (!sel) return null; // nothing is filtered out
+  const n = Math.min(bins, store.count), out = new Array(n).fill(0);
+  for (let k = 0; k < sel.length; k++) out[Math.floor((sel[k] * n) / store.count)]++;
+  return out;
+}
+
+// Joins the worker's fine bins into one heap per drawn column and decides how
+// many lines one grain stands for. A column with any line has at least a grain.
+export function heaps(bins, columns, most = 8) {
+  const n = Math.max(1, Math.min(columns, bins.length)), out = new Array(n).fill(0);
+  bins.forEach((v, i) => { out[Math.floor((i * n) / bins.length)] += v; });
+  const unit = Math.max(1, Math.ceil(Math.max(0, ...out) / most));
+  return { unit, lines: out, grains: out.map((v) => Math.ceil(v / unit)) };
+}
+
 export function levelCounts(store) {
   const out = new Array(7).fill(0);
   for (let i = 0; i < store.count; i++) if (store.flag[i] === 0) out[store.level[i]]++;

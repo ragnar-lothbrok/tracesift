@@ -18,7 +18,15 @@ export function duration(ms) {
   return m % 60 ? `${h} h ${m % 60} min` : `${h} h`;
 }
 
-const iso = (t) => (Math.abs(t) < 8.64e15 ? new Date(t).toISOString() : '');
+// Times are shown in UTC unless the reader asks for the clock of this computer.
+let local = false;
+export const setLocal = (on) => { local = on; };
+export const zoneName = () => (local ? 'local' : 'UTC');
+const shift = (t) => (local ? t - new Date(t).getTimezoneOffset() * 60000 : t);
+const iso = (t) => (Math.abs(t) < 8.64e15 - 864e5 ? new Date(shift(t)).toISOString() : '');
+// The value of a date and time input, read as the clock in use. NaN if empty.
+export const fromInput = (s) => (s ? Date.parse(local ? s : `${s}Z`) : NaN);
+export const toInput = (t) => iso(t).slice(0, 19);
 export const dateTime = (t) => (Number.isFinite(t) ? iso(t).replace('T', ' ').replace('Z', '') : '');
 
 // Axis labels: a clock time, with the day added when the range needs it.

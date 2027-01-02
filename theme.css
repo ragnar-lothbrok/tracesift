@@ -1,0 +1,31 @@
+/* The one place for colour, type, spacing, corners and motion. The app and the
+   docs both use it. Slate is the river, gold is what you keep, garnet is an
+   error, water is time and volume. */
+:root {
+  color-scheme: light;
+  --river: #1b272d; --river-deep: #121b20; --river-ink: #eef3f1; --river-quiet: #a8b8bd; --river-line: #43545c;
+  --gold: #e3a92b; --on-gold: #1a1404;
+  --bg: #e3e9e8; --surface: #f7faf8; --ink: #17211f; --quiet: #4a595e; --line: #bcc8c9; --hover: #f5ebcf;
+  --accent: #765200; --water: #2b7187; --garnet: #ab2f31; --copper: #ad5212; --none: #748287;
+  --display: Rockwell, "Rockwell Nova", "Roboto Slab", "Sitka Heading", Georgia, serif;
+  --text: system-ui, sans-serif;
+  --mono: ui-monospace, Menlo, Consolas, monospace;
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 20px; --s5: 32px; --s6: 56px;
+  --round: 3px;
+  --settle: 420ms cubic-bezier(.3, 0, .2, 1);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --river: #0c1316; --river-deep: #060a0c; --river-line: #3a4b53;
+    --bg: #141c20; --surface: #1b252a; --ink: #e7eeeb; --quiet: #a3b3b8; --line: #364850; --hover: #33301c;
+    --accent: #eebd4c; --water: #58a6be; --garnet: #f0766e; --copper: #e5995b; --none: #7d8d93;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --river: #0c1316; --river-deep: #060a0c; --river-line: #3a4b53;
+  --bg: #141c20; --surface: #1b252a; --ink: #e7eeeb; --quiet: #a3b3b8; --line: #364850; --hover: #33301c;
+  --accent: #eebd4c; --water: #58a6be; --garnet: #f0766e; --copper: #e5995b; --none: #7d8d93;
+}
+@media (prefers-reduced-motion: reduce) { :root { --settle: 0s; } }
